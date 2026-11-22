@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import AuthenticatedImage from '../components/AuthenticatedImage'
 import Layout from '../components/Layout'
 import SafeImage from '../components/SafeImage'
 import {
   getLaporanDinasBackend,
   getDetailLaporanDinas,
-  mulaiValidasiAI,
+  retryValidasiAI,
   mulaiPenangananLaporan,
-  prosesValidasiAI,
   simpanBuktiPenanganan,
 } from '../services/laporanService'
 import '../css/LaporanWarga.css'
@@ -17,6 +16,7 @@ const STATUS_LABELS = {
   diproses_ai: 'AI sedang memvalidasi',
   diterima: 'Tervalidasi AI',
   ditolak: 'Laporan tidak valid',
+  gagal_validasi: 'Validasi gagal',
   diproses: 'Dalam penanganan',
   selesai: 'Selesai ditangani',
 }
@@ -44,13 +44,11 @@ const FILTER_TABS = [
   { value: 'diproses', label: 'Dalam penanganan' },
   { value: 'selesai', label: 'Selesai ditangani' },
   { value: 'ditolak', label: 'Laporan tidak valid' },
+  { value: 'gagal_validasi', label: 'Validasi gagal' },
 ]
 
-// ===========================================================================
-// MODE DEMO: true = halaman memakai DEMO_REPORTS (belum memanggil backend).
-// Saat backend siap, ubah jadi false. Tidak ada kode lain yang perlu diubah.
-// ===========================================================================
-const USE_DEMO_DATA = true
+// Demo data tetap tersedia untuk desain, tetapi halaman operasional membaca Backend.
+const USE_DEMO_DATA = false
 
 const DEMO_REPORTS = [
   { id_laporan: 'LP-2610-101', kategori: 'PJU_MATI', status: 'diterima', status_penanganan: 'perlu_penanganan', keterangan_lokasi: 'Jl. Raya Lohbener, dekat pertigaan Pantura', deskripsi: 'Lampu jalan padam sepanjang sekitar 450 meter', pelapor_nama: 'Budi Santoso', tingkat_kegelapan: 'Tinggi', foto: null, latitude: -6.388, longitude: 108.257, kondisi_penerangan: 'gelap', tanggal_laporan: '2026-10-27T19:20:00+07:00' },
@@ -88,7 +86,6 @@ function LaporanWarga() {
   const [evidenceFile, setEvidenceFile] = useState(null)
   const [evidencePreview, setEvidencePreview] = useState('')
   const [evidenceError, setEvidenceError] = useState('')
-  const autoValidationStarted = useRef(new Set())
 
   const selectedReport = reports.find((item) => item.id_laporan === selectedReportId) || reports[0] || null
 
@@ -132,43 +129,41 @@ function LaporanWarga() {
     if (!selectedReport?.id_laporan) return undefined
     let active = true
     const id = selectedReport.id_laporan
-    if (USE_DEMO_DATA) {
-      setDetail({ laporan: selectedReport, progres: selectedReport.progres || [] })
-      setDetailError('')
-      return undefined
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear detail from the previously selected report.
-    setDetail(null)
-    setDetailError('')
     getDetailLaporanDinas(id)
       .then((result) => { if (active) setDetail(result) })
       .catch((error) => { if (active) setDetailError(error.message || 'Detail laporan gagal dimuat.') })
     return () => { active = false }
-  }, [selectedReport?.id_laporan])
+  }, [selectedReport])
 
-  // Otomatis mencoba validasi laporan yang belum selesai diproses. Tidak ada tombol validasi manual.
-  const selectedReportStatus = selectedReport?.status
+  // Validasi dimulai otomatis oleh Backend setelah laporan tersimpan.
+  // Dashboard hanya menyegarkan data dan menyediakan retry pada kegagalan.
   useEffect(() => {
-    if (USE_DEMO_DATA || !selectedReport?.id_laporan || !['diajukan', 'diproses_ai'].includes(selectedReportStatus)) return
-    const id = selectedReport.id_laporan
-    if (autoValidationStarted.current.has(id)) return
-    autoValidationStarted.current.add(id)
-    ;(async () => {
-      setActionLoading(true)
-      try {
-        if (selectedReportStatus === 'diajukan') await mulaiValidasiAI(id)
-        await prosesValidasiAI(id)
-        await refreshReports(id)
-        const freshDetail = await getDetailLaporanDinas(id)
-        setDetail(freshDetail)
-        showToast('Sistem telah menjalankan validasi AI otomatis dan memperbarui status laporan.')
-      } catch (error) {
-        showToast(error.message || 'Validasi otomatis belum berhasil. Status tidak diubah menjadi valid tanpa hasil AI.', 'error')
-      } finally {
-        setActionLoading(false)
+    if (USE_DEMO_DATA) return undefined
+    const timer = window.setInterval(() => {
+      refreshReports(selectedReportId).catch((error) => setLoadError(error.message))
+      if (selectedReportId) {
+        getDetailLaporanDinas(selectedReportId)
+          .then(setDetail)
+          .catch((error) => setDetailError(error.message || 'Detail laporan gagal dimuat.'))
       }
-    })()
-  }, [selectedReport?.id_laporan, selectedReportStatus, refreshReports, showToast])
+    }, 5000)
+    return () => window.clearInterval(timer)
+  }, [refreshReports, selectedReportId])
+
+  const handleRetryValidation = async () => {
+    if (!selectedReport || selectedReport.status !== 'gagal_validasi') return
+    setActionLoading(true)
+    try {
+      await retryValidasiAI(selectedReport.id_laporan)
+      await refreshReports(selectedReport.id_laporan)
+      setDetail(await getDetailLaporanDinas(selectedReport.id_laporan))
+      showToast('Percobaan ulang validasi selesai.')
+    } catch (error) {
+      showToast(error.message || 'Retry validasi gagal.', 'error')
+    } finally {
+      setActionLoading(false)
+    }
+  }
 
   const counts = useMemo(() => ({
     semua: reports.length,
@@ -372,7 +367,9 @@ function LaporanWarga() {
 
               <section className="validation-panel"><h3>Validasi otomatis</h3>
                 <p>AI memvalidasi laporan dan bukti perbaikan secara otomatis. DISHUB tidak perlu memeriksa hasil AI atau menolak laporan secara manual.</p>
-                {['diajukan', 'diproses_ai'].includes(selectedReport.status) && <p role="status">{actionLoading ? 'Sistem sedang menjalankan validasi AI…' : 'Menunggu hasil validasi AI.'}</p>}
+                {['diajukan', 'diproses_ai'].includes(selectedReport.status) && <p role="status">{selectedReport.status === 'diajukan' ? 'Laporan tersimpan; menunggu validasi AI.' : 'Backend sedang memvalidasi foto.'}</p>}
+                {selectedReport.status === 'gagal_validasi' && <><p role="alert">Validasi teknis gagal. Laporan belum diterima atau ditolak berdasarkan hasil AI.</p><button type="button" className="btn-primary" disabled={actionLoading} onClick={handleRetryValidation}>{actionLoading ? 'Mencoba ulang…' : 'Coba ulang validasi'}</button></>}
+                {detail?.hasil_validasi_ai && <dl className="report-facts"><div><dt>Hasil validasi backend</dt><dd>{detail.hasil_validasi_ai.hasil_validasi}</dd></div><div><dt>Status foto AI</dt><dd>{detail.hasil_validasi_ai.analisis_ai?.photo_status || 'Tidak tersedia'}</dd></div><div><dt>Kelas pencahayaan AI</dt><dd>{detail.hasil_validasi_ai.analisis_ai?.lighting_class || 'Tidak tersedia'}</dd></div><div><dt>Confidence</dt><dd>{detail.hasil_validasi_ai.analisis_ai?.confidence ?? detail.hasil_validasi_ai.cnn_confidence ?? 'Tidak tersedia'}</dd></div><div><dt>Model</dt><dd>{detail.hasil_validasi_ai.analisis_ai?.model_version || detail.hasil_validasi_ai.model_version || 'Tidak tersedia'}</dd></div><div><dt>Pesan analisis</dt><dd>{detail.hasil_validasi_ai.analisis_ai?.pesan || detail.hasil_validasi_ai.catatan || 'Tidak tersedia'}</dd></div></dl>}
               </section>
 
               <section className="handling-panel backend-handling-panel"><h3>Penanganan oleh DISHUB</h3>

@@ -96,7 +96,15 @@ export async function updateStatusLaporan(idLaporan, { status, judul, deskripsi 
   }
 }
 
-// POST /api/dinas/laporan/:id_laporan/validasi-ai/mulai
+// POST /api/dinas/laporan/:id_laporan/validasi-ai/retry
+export async function retryValidasiAI(idLaporan) {
+  const res = await authFetch(`/api/dinas/laporan/${encodeURIComponent(idLaporan)}/validasi-ai/retry`, {
+    method: 'POST',
+  })
+  return readResponse(res, 'Gagal mencoba ulang validasi AI')
+}
+
+// POST /api/dinas/laporan/:id_laporan/validasi-ai/mulai (operasi)
 export async function mulaiValidasiAI(idLaporan) {
   const res = await authFetch(`/api/dinas/laporan/${idLaporan}/validasi-ai/mulai`, {
     method: 'POST',

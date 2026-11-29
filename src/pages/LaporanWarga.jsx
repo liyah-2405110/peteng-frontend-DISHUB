@@ -21,11 +21,24 @@ const STATUS_LABELS = {
   selesai: 'Selesai ditangani',
 }
 const CATEGORY_LABELS = {
+  pju_mati_total: 'PJU mati total',
+  pju_redup_kedip: 'PJU redup / kedip',
+  tiang_roboh_rusak: 'Tiang roboh / rusak',
+  belum_ada_jaringan: 'Belum ada jaringan PJU',
+  lainnya: 'Lainnya',
+  // Nilai lama (data demo/laporan sebelumnya).
   PJU_MATI: 'PJU mati',
   PJU_RUSAK: 'PJU rusak',
   PJU_TIDAK_ADA: 'PJU tidak tersedia',
   LAINNYA: 'Lainnya',
 }
+const CATEGORY_OPTIONS = [
+  ['pju_mati_total', 'PJU mati total'],
+  ['pju_redup_kedip', 'PJU redup / kedip'],
+  ['tiang_roboh_rusak', 'Tiang roboh / rusak'],
+  ['belum_ada_jaringan', 'Belum ada jaringan PJU'],
+  ['lainnya', 'Lainnya'],
+]
 const HANDLING_LABELS = {
   perlu_penanganan: 'Perlu penanganan',
   dalam_penanganan: 'Dalam penanganan',
@@ -328,7 +341,7 @@ function LaporanWarga() {
               <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari ID, lokasi, atau deskripsi" aria-label="Cari laporan" />
               <select value={filterKategori} onChange={(e) => setFilterKategori(e.target.value)} aria-label="Filter kategori">
                 <option value="Semua">Semua kategori</option>
-                {Object.entries(CATEGORY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                {CATEGORY_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
               <select value={dateOrder} onChange={(e) => setDateOrder(e.target.value)} aria-label="Urutan tanggal">
                 <option value="newest">Terbaru</option><option value="oldest">Terlama</option>

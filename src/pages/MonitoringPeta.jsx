@@ -45,7 +45,7 @@ const LIGHTING_COLORS = {
 // MODE DEMO: true = tampilan memakai DEMO_REPORTS (belum memanggil backend).
 // Saat backend siap, ubah jadi false. Tidak ada kode lain yang perlu diubah.
 // ===========================================================================
-const USE_DEMO_DATA = true
+const USE_DEMO_DATA = false
 
 // Data contoh untuk mencoba alur aplikasi. Koordinat hanya perkiraan area.
 const DEMO_REPORTS = [

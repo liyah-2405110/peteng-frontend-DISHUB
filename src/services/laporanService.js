@@ -11,11 +11,8 @@ async function readResponse(res, fallbackMessage) {
 // GET /api/dinas/laporan
 export async function getLaporanDinasBackend() {
   const res = await authFetch('/api/dinas/laporan')
-  if (!res.ok) {
-    throw new Error('Gagal mengambil laporan dari backend')
-  }
+  const json = await readResponse(res, 'Gagal mengambil laporan dari backend')
 
-  const json = await res.json()
   if (!Array.isArray(json.data)) {
     throw new Error('Respons backend tidak menyediakan daftar laporan')
   }

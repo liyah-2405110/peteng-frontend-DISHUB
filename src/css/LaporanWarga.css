@@ -678,6 +678,40 @@
   line-height: 1.5;
 }
 
+.publication-required,
+.publication-done {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  font-size: 11px;
+}
+
+.publication-required {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.publication-required p,
+.publication-done p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.publication-done {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+.publication-required .btn-primary,
+.publication-done .btn-sec-action {
+  align-self: flex-start;
+}
+
 .handling-state-label {
   display: block;
   margin-top: 4px;

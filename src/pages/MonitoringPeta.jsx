@@ -3,9 +3,8 @@ import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { useNavigate } from 'react-router-dom'
 import SafeImage from '../components/SafeImage'
-import AuthenticatedImage from '../components/AuthenticatedImage'
 import Layout from '../components/Layout'
-import { getLaporanDinasBackend, mulaiPenangananLaporan, simpanBuktiPenanganan } from '../services/laporanService'
+import { getLaporanDinasBackend } from '../services/laporanService'
 import 'leaflet/dist/leaflet.css'
 import '../css/MonitoringPeta.css'
 
@@ -61,16 +60,6 @@ const DEMO_REPORTS = [
 
 // Pusat peta cadangan (Indramayu) supaya peta tetap tampil walau belum ada laporan berkoordinat
 const DEFAULT_CENTER = [-6.3264, 108.32]
-
-// Kondisi penerangan yang dicatat petugas setelah penanganan selesai
-const BUKTI_LIGHTING_OPTIONS = [
-  { value: 'baik', label: 'Baik' },
-  { value: 'redup', label: 'Redup' },
-  { value: 'gelap', label: 'Masih gelap / bermasalah' },
-  { value: 'belum_diketahui', label: 'Belum diketahui' },
-]
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_PHOTO_MB = 5
 
 const UPDATE_STATUS_OPTIONS = [
   { value: 'diproses', label: 'Dalam penanganan' },
@@ -161,14 +150,6 @@ function MonitoringPeta() {
   const [searchQuery, setSearchQuery] = useState('')
   const [tilesFailed, setTilesFailed] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [updateOpen, setUpdateOpen] = useState(false)
-  const [updateStatus, setUpdateStatus] = useState('selesai')
-  const [updateNote, setUpdateNote] = useState('')
-  const [updateLighting, setUpdateLighting] = useState('baik')
-  const [updatePhoto, setUpdatePhoto] = useState(null)
-  const [updatePhotoPreview, setUpdatePhotoPreview] = useState('')
-  const [updateState, setUpdateState] = useState('idle') // idle | saving | success | error
-  const [updateMessage, setUpdateMessage] = useState('')
 
   useEffect(() => {
     if (USE_DEMO_DATA) return undefined
@@ -241,137 +222,6 @@ function MonitoringPeta() {
 
   const selectReport = (report) => {
     setSelectedReportId(report.id_laporan)
-    setUpdateOpen(false)
-  }
-
-  const clearPhoto = () => {
-    if (updatePhotoPreview) URL.revokeObjectURL(updatePhotoPreview)
-    setUpdatePhoto(null)
-    setUpdatePhotoPreview('')
-  }
-
-  const resetUpdateFields = () => {
-    clearPhoto()
-    setUpdateStatus('selesai') // langkah akhir: kolom foto bukti langsung aktif saat form dibuka
-    setUpdateNote('')
-    setUpdateLighting('baik')
-    setUpdateState('idle')
-    setUpdateMessage('')
-  }
-
-  const openUpdateForm = () => {
-    resetUpdateFields()
-    setUpdateOpen(true)
-  }
-
-  const closeUpdateForm = () => {
-    resetUpdateFields()
-    setUpdateOpen(false)
-  }
-
-  const handleStatusChange = (value) => {
-    setUpdateStatus(value)
-    setUpdateState('idle')
-    setUpdateMessage('')
-    if (value !== 'selesai') {
-      clearPhoto()
-      setUpdateNote('')
-    }
-  }
-
-  const handlePhotoChange = (event) => {
-    const input = event.target
-    const file = input.files && input.files[0]
-    clearPhoto()
-    setUpdateState('idle')
-    setUpdateMessage('')
-    if (!file) return
-    if (!PHOTO_TYPES.includes(file.type)) {
-      input.value = ''
-      setUpdateState('error')
-      setUpdateMessage('Pilih foto JPEG, PNG, atau WebP.')
-      return
-    }
-    if (file.size > MAX_PHOTO_MB * 1024 * 1024) {
-      input.value = ''
-      setUpdateState('error')
-      setUpdateMessage(`Ukuran foto maksimal ${MAX_PHOTO_MB} MB.`)
-      return
-    }
-    setUpdatePhoto(file)
-    setUpdatePhotoPreview(URL.createObjectURL(file))
-  }
-
-  const isDoneUpdate = updateStatus === 'selesai'
-  const canSubmitUpdate = Boolean(updateStatus)
-    && (!isDoneUpdate || (updateNote.trim().length >= 3 && Boolean(updatePhoto)))
-    && updateState !== 'saving'
-
-  const submitStatusUpdate = async (event) => {
-    event.preventDefault()
-    if (!selectedReport || !canSubmitUpdate) return
-    const reportId = selectedReport.id_laporan
-    setUpdateState('saving')
-    setUpdateMessage('')
-    try {
-      if (USE_DEMO_DATA) {
-        await new Promise((resolve) => setTimeout(resolve, 400))
-        const buktiUrl = isDoneUpdate ? updatePhotoPreview : ''
-        setBackendReports((prev) => prev.map((report) => {
-          if (report.id_laporan !== reportId) return report
-          if (!isDoneUpdate) return { ...report, status: 'diproses', status_penanganan: 'dalam_penanganan' }
-          return {
-            ...report,
-            status: 'selesai',
-            status_penanganan: 'selesai_ditangani',
-            kondisi_penerangan: updateLighting,
-            catatan_penanganan: updateNote.trim(),
-            foto_bukti_url: buktiUrl,
-          }
-        }))
-        // URL pratinjau kini dipakai laporan, jadi jangan dicabut
-        if (buktiUrl) {
-          setUpdatePhoto(null)
-          setUpdatePhotoPreview('')
-        }
-        setLastUpdated(new Date())
-        setUpdateState('success')
-        setUpdateMessage('Status laporan berhasil diperbarui.')
-        setTimeout(() => setUpdateOpen(false), 900)
-        return
-      }
-
-      // Alur yang sama dengan halaman Laporan Warga
-      const canStart = selectedReport.status === 'diterima' && selectedReport.status_penanganan === 'perlu_penanganan'
-      const canUpload = selectedReport.status === 'diproses'
-        && ['dalam_penanganan', 'menunggu_verifikasi'].includes(selectedReport.status_penanganan)
-      let successMessage
-      if (isDoneUpdate) {
-        if (!canUpload) throw new Error('Bukti hanya bisa diunggah untuk laporan yang sudah dalam penanganan. Mulai penanganan terlebih dahulu.')
-        await simpanBuktiPenanganan(reportId, {
-          catatanPenanganan: updateNote.trim(),
-          kondisiPenerangan: updateLighting,
-          fotoBukti: updatePhoto,
-        })
-        successMessage = 'Bukti tersimpan. Status selesai mengikuti hasil validasi AI otomatis.'
-      } else {
-        if (!canStart) throw new Error('Penanganan hanya bisa dimulai untuk laporan yang sudah tervalidasi AI dan belum ditangani.')
-        await mulaiPenangananLaporan(reportId)
-        successMessage = 'Penanganan dimulai.'
-      }
-
-      // Muat ulang dari backend supaya peta, daftar, tabel, dan kartu ikut sinkron
-      const fresh = await getLaporanDinasBackend()
-      setBackendReports(fresh)
-      setLastUpdated(new Date())
-      setUpdateState('success')
-      setUpdateMessage(successMessage)
-      setTimeout(() => setUpdateOpen(false), 900)
-    } catch (error) {
-      console.error('Gagal memperbarui status laporan:', error)
-      setUpdateState('error')
-      setUpdateMessage(error?.message || 'Gagal memperbarui status. Coba lagi.')
-    }
   }
 
   const routeUrl = selectedReport && hasCoordinates(selectedReport)
@@ -535,21 +385,21 @@ function MonitoringPeta() {
                     </div>
                   </div>
 
-                  <div className="visual-evidence-box">
-                    <div className="visual-evidence-header"><span>FOTO LAPORAN</span></div>
-                    {selectedReport.foto
-                      ? <SafeImage src={selectedReport.foto} alt={`Foto laporan ${selectedReport.id_laporan}`} className="evidence-thumbnail" fallback="Foto laporan gagal dimuat" />
-                      : <p className="report-data-note">Foto tidak tersedia pada data laporan.</p>}
-                  </div>
-
-                  {selectedReport.foto_bukti_url && (
+                  <div className="before-after-grid">
                     <div className="visual-evidence-box">
-                      <div className="visual-evidence-header"><span>FOTO BUKTI PERBAIKAN</span></div>
-                      {selectedReport.foto_bukti_url.startsWith('blob:')
-                        ? <img src={selectedReport.foto_bukti_url} alt={`Foto bukti perbaikan ${selectedReport.id_laporan}`} className="evidence-thumbnail" />
-                        : <AuthenticatedImage src={selectedReport.foto_bukti_url} alt={`Foto bukti perbaikan ${selectedReport.id_laporan}`} fallback="Foto bukti tidak tersedia" />}
+                      <div className="visual-evidence-header"><span>SEBELUM · JALAN GELAP</span></div>
+                      {selectedReport.foto
+                        ? <SafeImage src={selectedReport.foto} alt={`Foto sebelum perbaikan ${selectedReport.id_laporan}`} className="evidence-thumbnail" fallback="Foto sebelum tidak tersedia" />
+                        : <p className="report-data-note">Foto sebelum tidak tersedia pada data laporan.</p>}
                     </div>
-                  )}
+
+                    <div className="visual-evidence-box">
+                      <div className="visual-evidence-header"><span>SESUDAH · LAMPU TERANG</span></div>
+                      {selectedReport.foto_bukti_url
+                        ? <SafeImage src={selectedReport.foto_bukti_url} alt={`Foto sesudah perbaikan ${selectedReport.id_laporan}`} className="evidence-thumbnail" fallback="Foto sesudah belum tersedia" />
+                        : <p className="report-data-note">Belum ada foto sesudah perbaikan.</p>}
+                    </div>
+                  </div>
 
                   <dl className="map-report-facts">
                     <div><dt>Kondisi penerangan</dt><dd>{LIGHTING_LABELS[getLightingCondition(selectedReport)]}</dd></div>
@@ -558,83 +408,8 @@ function MonitoringPeta() {
                   </dl>
 
                   <div className="priority-actions">
-                    {!updateOpen && (
-                      <button type="button" className="btn-primary" onClick={openUpdateForm}>Perbarui status</button>
-                    )}
-                    {updateOpen && (
-                      <form className="status-update-form" onSubmit={submitStatusUpdate}>
-                        <div className="status-update-current">
-                          Status saat ini: <strong>{getStatusLabel(selectedReport)}</strong>
-                        </div>
-                        <label className="select-label" htmlFor="update-status-select">Status baru</label>
-                        <select
-                          id="update-status-select"
-                          className="dark-select"
-                          value={updateStatus}
-                          onChange={(e) => handleStatusChange(e.target.value)}
-                          required
-                        >
-                          <option value="" disabled>Pilih status</option>
-                          {UPDATE_STATUS_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>{option.label}</option>
-                          ))}
-                        </select>
-                        <p className="update-hint">
-                          {isDoneUpdate
-                            ? 'Isi bukti perbaikan. Status selesai mengikuti hasil validasi AI otomatis.'
-                            : 'Untuk "Selesai ditangani", pilih statusnya dulu agar kolom bukti di bawah aktif.'}
-                        </p>
-                        <label className="select-label" htmlFor="update-note">Catatan perbaikan</label>
-                        <textarea
-                          id="update-note"
-                          className="dark-textarea"
-                          rows="3"
-                          maxLength={2000}
-                          value={updateNote}
-                          onChange={(e) => setUpdateNote(e.target.value)}
-                          placeholder="Jelaskan tindakan perbaikan yang dilakukan…"
-                          disabled={!isDoneUpdate}
-                          required={isDoneUpdate}
-                        />
-                        <label className="select-label" htmlFor="update-lighting">Kondisi penerangan setelah perbaikan</label>
-                        <select
-                          id="update-lighting"
-                          className="dark-select"
-                          value={updateLighting}
-                          onChange={(e) => setUpdateLighting(e.target.value)}
-                          disabled={!isDoneUpdate}
-                        >
-                          {BUKTI_LIGHTING_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>{option.label}</option>
-                          ))}
-                        </select>
-                        <label className="select-label" htmlFor="update-photo">Foto bukti perbaikan</label>
-                        <input
-                          key={isDoneUpdate ? 'photo-on' : 'photo-off'}
-                          id="update-photo"
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          className="file-input"
-                          onChange={handlePhotoChange}
-                          disabled={!isDoneUpdate}
-                          required={isDoneUpdate}
-                        />
-                        <p className="update-hint">JPEG, PNG, atau WebP, maksimal {MAX_PHOTO_MB} MB.</p>
-                        {updatePhotoPreview && (
-                          <img src={updatePhotoPreview} alt="Pratinjau foto bukti perbaikan" className="update-photo-preview" />
-                        )}
-                        {updateMessage && (
-                          <p className={`update-message update-${updateState}`} role="status">{updateMessage}</p>
-                        )}
-                        <div className="secondary-action-row">
-                          <button type="button" className="btn-sec-action" onClick={closeUpdateForm} disabled={updateState === 'saving'}>Batal</button>
-                          <button type="submit" className="btn-primary" disabled={!canSubmitUpdate}>
-                            {updateState === 'saving' ? 'Menyimpan...' : 'Simpan'}
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                    <button type="button" className="btn-sec-action" onClick={() => navigate('/laporan-warga')}>Buka pengelolaan laporan</button>
+                    <p className="update-hint">Monitoring Peta hanya menampilkan kondisi sebelum dan sesudah perbaikan. Penanganan, bukti, dan publikasi artikel dilakukan di halaman Laporan Warga.</p>
+                    <button type="button" className="btn-primary" onClick={() => navigate('/laporan-warga')}>Buka pengelolaan laporan</button>
                     <div className="secondary-action-row">
                       <a
                         className={`btn-sec-action ${routeUrl ? '' : 'is-disabled'}`}

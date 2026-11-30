@@ -56,6 +56,16 @@ export async function simpanBuktiPenanganan(idLaporan, { catatanPenanganan, kond
   return readResponse(res, 'Gagal menyimpan bukti penanganan')
 }
 
+// POST /api/dinas/laporan/:id_laporan/publikasi
+export async function publikasikanPerbaikan(idLaporan, { judul, isi }) {
+  const res = await authFetch(`/api/dinas/laporan/${encodeURIComponent(idLaporan)}/publikasi`, {
+    method: 'POST',
+    body: JSON.stringify({ judul, isi }),
+  })
+  const json = await readResponse(res, 'Gagal mempublikasikan artikel perbaikan')
+  return json.data
+}
+
 // POST /api/dinas/laporan/:id_laporan/penanganan/verifikasi
 export async function verifikasiBuktiPenanganan(idLaporan, { hasil, catatan }) {
   const res = await authFetch(`/api/dinas/laporan/${encodeURIComponent(idLaporan)}/penanganan/verifikasi`, {

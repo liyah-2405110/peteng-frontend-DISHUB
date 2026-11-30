@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import AuthenticatedImage from '../components/AuthenticatedImage'
 import Layout from '../components/Layout'
 import SafeImage from '../components/SafeImage'
@@ -82,6 +83,7 @@ function formatDate(value) {
 }
 
 function LaporanWarga() {
+  const navigate = useNavigate()
   const [reports, setReports] = useState(USE_DEMO_DATA ? DEMO_REPORTS : [])
   const [loading, setLoading] = useState(!USE_DEMO_DATA)
   const [loadError, setLoadError] = useState('')
@@ -287,7 +289,7 @@ function LaporanWarga() {
       setEvidenceNote('')
       setEvidenceFile(null)
       setEvidencePreview('')
-      showToast('Bukti tersimpan. Status akan mengikuti hasil validasi AI otomatis.')
+      showToast('Bukti tersimpan. Jika lolos validasi AI, laporan selesai dan wajib dipublikasikan menjadi artikel.')
     } catch (error) {
       setEvidenceError(error.message || 'Gagal menyimpan bukti ke backend.')
     } finally {
@@ -312,6 +314,12 @@ function LaporanWarga() {
   const progress = detail?.progres || []
   const canStartHandling = selectedReport?.status === 'diterima' && selectedReport?.status_penanganan === 'perlu_penanganan'
   const canUploadEvidence = selectedReport?.status === 'diproses' && ['dalam_penanganan', 'menunggu_verifikasi'].includes(selectedReport?.status_penanganan)
+  const isDoneHandling = selectedReport?.status === 'selesai' || selectedReport?.status_penanganan === 'selesai_ditangani'
+  const isPublished = Boolean(reportDetail?.id_artikel || selectedReport?.id_artikel || selectedReport?.sudah_dipublikasikan)
+  const openPublication = () => {
+    if (!selectedReport) return
+    navigate(`/publikasi-progres?laporan=${encodeURIComponent(selectedReport.id_laporan)}`)
+  }
 
   return (
     <Layout>
@@ -397,6 +405,21 @@ function LaporanWarga() {
                   <button type="submit" className="btn-primary" disabled={actionLoading}>{actionLoading ? 'Menyimpan…' : 'Kirim bukti untuk validasi AI otomatis'}</button>
                 </form>}
                 {selectedReport.foto_bukti_url && <div className="before-after-photos"><div><span>Foto bukti perbaikan</span>{selectedReport.foto_bukti_url.startsWith('blob:') ? <img src={selectedReport.foto_bukti_url} alt="Foto bukti perbaikan" /> : <AuthenticatedImage src={selectedReport.foto_bukti_url} alt="Foto bukti perbaikan" fallback="Foto bukti tidak tersedia" />}</div></div>}
+                {selectedReport.status_penanganan === 'menunggu_verifikasi' && <p className="handling-note-view" role="status">Foto bukti sedang divalidasi AI. Status selesai diperbarui otomatis bila foto dinilai sudah terang.</p>}
+                {isDoneHandling && !isPublished && (
+                  <div className="publication-required" role="alert">
+                    <strong>Wajib dipublikasikan</strong>
+                    <p>Perbaikan sudah selesai ditangani. Terbitkan artikel perbaikan agar warga lain bisa melihat hasilnya.</p>
+                    <button type="button" className="btn-primary" onClick={openPublication}>Publikasikan artikel perbaikan</button>
+                  </div>
+                )}
+                {isDoneHandling && isPublished && (
+                  <div className="publication-done" role="status">
+                    <strong>Artikel perbaikan sudah terbit</strong>
+                    <p>Artikel sudah tampil di aplikasi warga dan notifikasinya sudah dikirim.</p>
+                    <button type="button" className="btn-sec-action" onClick={() => navigate('/publikasi-progres')}>Lihat artikel terbit</button>
+                  </div>
+                )}
                 {reportDetail?.catatan_penanganan && <div className="handling-note-view"><strong>Catatan penanganan</strong><p>{reportDetail.catatan_penanganan}</p></div>}
                 {progress.length > 0 && <div className="report-progress-history"><h4>Riwayat progres</h4>{progress.map((item) => <article key={item.id_progres}><strong>{item.judul}</strong><p>{item.deskripsi}</p><small>{formatDate(item.tanggal_progres || item.created_at)}</small></article>)}</div>}
               </section>

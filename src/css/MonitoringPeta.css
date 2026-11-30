@@ -462,6 +462,16 @@
   gap: 6px;
 }
 
+.before-after-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .before-after-grid { grid-template-columns: 1fr; }
+}
+
 .visual-evidence-header {
   font-size: 10px;
   font-weight: 700;

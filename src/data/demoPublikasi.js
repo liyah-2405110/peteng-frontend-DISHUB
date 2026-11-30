@@ -2,7 +2,7 @@
 // Idealnya MonitoringPeta.jsx juga mengimpor DEMO_REPORTS & USE_DEMO_DATA dari sini
 // supaya dua halaman tidak menyimpan salinan data yang berbeda.
 // WAJIB false di produksi: data di bawah ini fiktif.
-export const USE_DEMO_DATA = true
+export const USE_DEMO_DATA = false
 
 export const DEMO_REPORTS = [
   { id_laporan: 'LP-2610-001', kategori: 'PJU_MATI', status: 'diajukan', keterangan_lokasi: 'Jl. Raya Lohbener, dekat pertigaan Pantura', deskripsi: 'Lampu jalan padam sepanjang sekitar 450 meter', foto: null, latitude: -6.3880, longitude: 108.2570, kondisi_penerangan: 'gelap', tanggal_laporan: '2026-10-27T19:20:00+07:00' },

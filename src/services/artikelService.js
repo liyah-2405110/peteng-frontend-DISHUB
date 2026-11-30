@@ -1,20 +1,39 @@
-// KERANGKA. Endpoint informasi jalan belum ada di backend yang saya lihat.
-// Isi fungsi di bawah memakai helper request/auth yang SAMA dengan laporanService.js
-// (saya tidak melihat file itu, jadi tidak saya tebak).
-//
-// Kontrak yang diharapkan halaman:
-//   getArtikelJalan()          -> [{ id_artikel, judul, kategori, lokasi, isi, sumber_url, tanggal_terbit }]
-//   buatArtikelJalan(payload)  -> payload: { judul, kategori, lokasi, isi, sumber_url }
-//   hapusArtikelJalan(id)      -> void
-// kategori: PEKERJAAN | LALU_LINTAS | PENGUMUMAN | LAINNYA
-//
-// Backend WAJIB memeriksa peran (hanya Dishub yang boleh membuat/menghapus).
-// Menyembunyikan tombol di frontend bukan pengamanan.
+import { authFetch } from './apiClient'
 
-const NOT_CONNECTED = () => {
-  throw new Error('Endpoint informasi jalan belum terhubung ke backend.')
+async function readResponse(res, fallbackMessage) {
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(data.message || fallbackMessage)
+  }
+  return data
 }
 
-export async function getArtikelJalan() { return NOT_CONNECTED() }
-export async function buatArtikelJalan() { return NOT_CONNECTED() }
-export async function hapusArtikelJalan() { return NOT_CONNECTED() }
+// GET /api/artikel (publik, juga dipakai aplikasi warga)
+export async function getArtikelJalan() {
+  const res = await authFetch('/api/artikel')
+  const json = await readResponse(res, 'Gagal mengambil informasi jalan dari backend')
+
+  if (!Array.isArray(json.data)) {
+    throw new Error('Respons backend tidak menyediakan daftar informasi jalan')
+  }
+
+  return json.data
+}
+
+// POST /api/dinas/artikel
+export async function buatArtikelJalan(payload) {
+  const res = await authFetch('/api/dinas/artikel', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  const json = await readResponse(res, 'Gagal menyimpan informasi jalan')
+  return json.data
+}
+
+// DELETE /api/dinas/artikel/:id_artikel
+export async function hapusArtikelJalan(idArtikel) {
+  const res = await authFetch(`/api/dinas/artikel/${encodeURIComponent(idArtikel)}`, {
+    method: 'DELETE',
+  })
+  return readResponse(res, 'Gagal menghapus informasi jalan')
+}

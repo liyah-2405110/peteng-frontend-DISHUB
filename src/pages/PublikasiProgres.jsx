@@ -164,13 +164,13 @@ function UpdatePanel({ report, stage, onUpdated }) {
         setPhoto(null); setPreview('')
         setMessage('Status laporan berhasil diperbarui (demo).')
       } else {
-        await simpanBuktiPenanganan(report.id_laporan, {
+        const result = await simpanBuktiPenanganan(report.id_laporan, {
           catatanPenanganan: note.trim(),
           kondisiPenerangan: lighting,
           fotoBukti: photo,
         })
         onUpdated(report.id_laporan)
-        setMessage('Bukti tersimpan. Status selesai mengikuti hasil validasi AI otomatis.')
+        setMessage(result?.message || 'Bukti tersimpan. Status selesai mengikuti hasil validasi AI otomatis.')
       }
       setState('success')
     } catch (error) { fail(error) }

@@ -1,9 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout'
-import SafeImage from '../components/SafeImage'
-import { getLaporanDinasBackend, publikasikanPerbaikan } from '../services/laporanService'
-import { getArtikelJalan, hapusArtikelJalan } from '../services/artikelService'
+import { ZoomablePhoto } from '../components/PhotoLightbox'
+import {
+  getLaporanDinasBackend,
+  getDetailLaporanDinas,
+  mulaiPenangananLaporan,
+  simpanBuktiPenanganan,
+  publikasikanPerbaikan,
+} from '../services/laporanService'
+import {
+  getArtikelJalan,
+  getArtikelTerkait,
+  buatArtikelJalan,
+  hapusArtikelJalan,
+} from '../services/artikelService'
 import '../css/PublikasiProgres.css'
 
 const CATEGORY_LABELS = {
@@ -22,7 +33,35 @@ const LIGHTING_LABELS = {
   gelap: 'Gelap / bermasalah',
   redup: 'Redup',
   baik: 'Baik',
+  terang: 'Terang',
   belum_diketahui: 'Belum diketahui',
+}
+
+const STATUS_LABELS = {
+  diajukan: 'Menunggu divalidasi AI',
+  diproses_ai: 'AI sedang memvalidasi',
+  diterima: 'Tervalidasi AI',
+  ditolak: 'Laporan tidak valid',
+  gagal_validasi: 'Validasi gagal',
+  diproses: 'Dalam penanganan',
+  selesai: 'Selesai ditangani',
+  selesai_ditangani: 'Selesai ditangani',
+  perlu_penanganan: 'Perlu penanganan',
+  dalam_penanganan: 'Dalam penanganan',
+  menunggu_verifikasi: 'Menunggu validasi bukti',
+}
+
+const HANDLING_LABELS = {
+  perlu_penanganan: 'Perlu penanganan',
+  dalam_penanganan: 'Dalam penanganan',
+  menunggu_verifikasi: 'Menunggu validasi AI atas bukti',
+  selesai_ditangani: 'Selesai ditangani',
+}
+
+const AI_PHOTO_STATUS_LABELS = {
+  layak_dinilai: 'Layak dinilai',
+  tidak_layak_dinilai: 'Tidak layak dinilai',
+  bukan_foto_jalan: 'Bukan foto jalan',
 }
 
 function formatDate(value) {
@@ -33,12 +72,58 @@ function formatDate(value) {
     : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+function formatConfidence(value) {
+  if (value === null || value === undefined || value === '') return 'Tidak tersedia'
+  const number = Number(value)
+  if (!Number.isFinite(number)) return String(value)
+  return number <= 1 ? `${(number * 100).toFixed(1)}%` : `${number.toFixed(1)}%`
+}
+
 function isFinished(report) {
   return report?.status === 'selesai' || report?.status_penanganan === 'selesai_ditangani'
 }
 
 function isPublished(report) {
   return Boolean(report?.sudah_dipublikasikan || report?.id_artikel)
+}
+
+function hasEvidence(report) {
+  return Boolean(report?.foto_bukti_url || report?.foto_bukti)
+}
+
+function canUploadEvidence(report) {
+  if (!report || isPublished(report)) return false
+  const status = report.status
+  const handling = report.status_penanganan
+  if (status === 'diproses') {
+    return handling === 'dalam_penanganan' || handling === 'menunggu_verifikasi'
+  }
+  if (status === 'selesai') {
+    if (handling === 'menunggu_verifikasi') return true
+    if ((handling === 'selesai_ditangani' || !handling) && !hasEvidence(report)) {
+      return true
+    }
+  }
+  return false
+}
+
+function canPublishReport(report) {
+  return Boolean(
+    report &&
+      !isPublished(report) &&
+      report.status === 'selesai' &&
+      report.status_penanganan === 'selesai_ditangani' &&
+      hasEvidence(report),
+  )
+}
+
+function reportNumber(report) {
+  return report?.nomor_laporan || report?.id_laporan || '—'
+}
+
+function reportStatusLabel(report) {
+  const key = report?.status_penanganan || report?.status
+  return STATUS_LABELS[key] || key || '—'
 }
 
 function buildJudul(report) {
@@ -60,210 +145,584 @@ function buildIsi(report) {
   return parts.join('\n\n')
 }
 
-/* ===================== Tab 1: siap dipublikasikan ===================== */
-function SiapPublikasiTab({ initialId, onPublished }) {
+// Backend mewajibkan isi minimal 20 karakter. Untuk artikel eksternal,
+// dashboard hanya meminta judul dan URL, sehingga isi diisi metadata faktual
+// (bukan ringkasan palsu) dari judul dan tautan yang diberikan petugas.
+function buildExternalIsi(judul, url) {
+  return `Tautan eksternal: ${judul.trim()}.\nSumber: ${url.trim()}`
+}
+
+function aiPhotoStatusLabel(value) {
+  if (!value) return 'Tidak tersedia'
+  return AI_PHOTO_STATUS_LABELS[value] || value
+}
+
+function aiLightingLabel(value) {
+  if (!value) return 'Tidak tersedia'
+  return LIGHTING_LABELS[String(value).toLowerCase()] || value
+}
+
+/* ===================== A. Progres Perbaikan ===================== */
+function ProgresPerbaikanSection({ onPublished }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const laporanParam = searchParams.get('laporan') || ''
+  const initialLaporanParam = useRef(laporanParam)
+  const detailRequestRef = useRef(0)
+
   const [reports, setReports] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
-  const [selectedId, setSelectedId] = useState('')
-  const [judul, setJudul] = useState('')
-  const [isi, setIsi] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [reportsLoading, setReportsLoading] = useState(true)
+  const [reportsError, setReportsError] = useState('')
+  const [selectedId, setSelectedId] = useState(laporanParam)
+  const uploadFormRef = useRef(null)
+
+  const [detail, setDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
+
   const [notice, setNotice] = useState('')
   const [formError, setFormError] = useState('')
+  const [actionLoading, setActionLoading] = useState('')
+
+  const [catatan, setCatatan] = useState('')
+  const [kondisi, setKondisi] = useState('baik')
+  const [foto, setFoto] = useState(null)
+  const [fotoPreview, setFotoPreview] = useState('')
+  const [fotoError, setFotoError] = useState('')
+
+  const [judul, setJudul] = useState('')
+  const [isi, setIsi] = useState('')
+
+  const refreshReports = useCallback(async () => {
+    const data = await getLaporanDinasBackend()
+    const rows = Array.isArray(data) ? data : []
+    const activeRows = rows.filter(item => !isFinished(item) || !isPublished(item))
+    setReports(activeRows)
+    setReportsError('')
+    return activeRows
+  }, [])
+
+  const loadDetail = useCallback(async (id) => {
+    if (!id) return
+    const requestId = detailRequestRef.current + 1
+    detailRequestRef.current = requestId
+    setDetailLoading(true)
+    setDetailError('')
+    setDetail((previous) => (
+      previous?.laporan?.id_laporan === id ? previous : null
+    ))
+    try {
+      const data = await getDetailLaporanDinas(id)
+      if (requestId !== detailRequestRef.current) return
+      setDetail(data)
+      const laporan = data?.laporan
+      if (laporan) {
+        setJudul(buildJudul(laporan))
+        setIsi(buildIsi(laporan))
+        setFormError('')
+      }
+    } catch (error) {
+      if (requestId === detailRequestRef.current) {
+        setDetailError(error?.message || 'Detail laporan gagal dimuat.')
+      }
+    } finally {
+      if (requestId === detailRequestRef.current) setDetailLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
-    setLoading(true)
+    const param = initialLaporanParam.current
     getLaporanDinasBackend()
       .then((data) => {
         if (!active) return
-        const rows = (Array.isArray(data) ? data : []).filter(
-          (item) => isFinished(item) && !isPublished(item) && item.foto_bukti_url,
-        )
+        const rows = (Array.isArray(data) ? data : []).filter(item => !isFinished(item) || !isPublished(item))
         setReports(rows)
-        setLoadError('')
+        setReportsError('')
+        if (param && rows.some((item) => item.id_laporan === param)) {
+          setSelectedId(param)
+          loadDetail(param)
+        } else if (!param && rows.length > 0) {
+          const preferred = rows.find((item) => item.status === 'diproses')
+            || rows.find((item) => item.status === 'diterima')
+            || rows[0]
+          setSelectedId(preferred.id_laporan)
+          loadDetail(preferred.id_laporan)
+        }
       })
       .catch((error) => {
-        if (active) setLoadError(error?.message || 'Laporan gagal dimuat dari backend.')
+        if (active) setReportsError(error?.message || 'Daftar laporan gagal dimuat dari backend.')
       })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => { if (active) setReportsLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [loadDetail])
 
-  const selected = useMemo(() => {
-    if (!reports.length) return null
-    return reports.find((item) => item.id_laporan === selectedId)
-      || reports.find((item) => item.id_laporan === initialId)
-      || reports[0]
-  }, [reports, selectedId, initialId])
+  const report = detail?.laporan || reports.find((item) => item.id_laporan === selectedId) || null
+  const progress = detail?.progres || []
+  const ai = detail?.hasil_validasi_ai || report?.hasil_validasi_ai || null
 
-  useEffect(() => {
-    setSelectedId((prev) => {
-      if (prev && reports.some((item) => item.id_laporan === prev)) return prev
-      if (initialId && reports.some((item) => item.id_laporan === initialId)) return initialId
-      return reports[0]?.id_laporan || ''
-    })
-  }, [reports, initialId])
+  const finished = isFinished(report)
+  const published = isPublished(report)
+  const canStart = report?.status === 'diterima'
+  const canUpload = canUploadEvidence(report)
+  const canPublish = canPublishReport(report)
+  
+  // Perbaikan: Ganti reportGroup yang dihapus dengan kondisi boolean langsung
+  const isPerluBukti = finished && !hasEvidence(report)
+  const isMenungguValidasi = report?.status_penanganan === 'menunggu_verifikasi'
 
-  useEffect(() => {
-    if (!selected) return
-    setJudul(buildJudul(selected))
-    setIsi(buildIsi(selected))
-    setNotice('')
-    setFormError('')
-    // Prefill hanya saat laporan terpilih berubah.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected?.id_laporan])
+
+  const lastValidationNote = useMemo(() => {
+    const failures = progress.filter(
+      (item) => item.judul === 'Bukti perbaikan belum tervalidasi',
+    )
+    return failures.length ? failures[failures.length - 1].deskripsi : ''
+  }, [progress])
 
   const judulValid = judul.trim().length >= 5 && judul.trim().length <= 150
   const isiValid = isi.trim().length >= 20 && isi.trim().length <= 5000
-  const canSubmit = Boolean(selected) && judulValid && isiValid && !saving
 
-  const submit = async (event) => {
-    event.preventDefault()
-    if (!selected || !canSubmit) return
-    setSaving(true)
+  useEffect(() => () => {
+    if (fotoPreview.startsWith('blob:')) URL.revokeObjectURL(fotoPreview)
+  }, [fotoPreview])
+
+  const handleSelect = (event) => {
+    const id = event.target.value
+    setSelectedId(id)
+    setDetail(null)
+    setDetailError('')
     setNotice('')
     setFormError('')
-    try {
-      await publikasikanPerbaikan(selected.id_laporan, {
-        judul: judul.trim(),
-        isi: isi.trim(),
-      })
-      setReports((prev) => prev.filter((item) => item.id_laporan !== selected.id_laporan))
-      setSelectedId('')
-      setNotice('Artikel perbaikan berhasil diterbitkan dan notifikasi sudah dikirim ke seluruh warga.')
-      onPublished?.()
-    } catch (error) {
-      setFormError(error?.message || 'Artikel perbaikan gagal diterbitkan.')
-    } finally {
-      setSaving(false)
+    setFotoError('')
+    if (id) {
+      setSearchParams({ laporan: id }, { replace: true })
+      loadDetail(id)
     }
   }
 
-  if (loading) return <div className="pp-empty">Memuat laporan yang siap dipublikasikan…</div>
-  if (loadError) return <div className="pp-empty" role="alert"><p>{loadError}</p></div>
-  if (!reports.length) {
-    return (
-      <div className="pp-empty">
-        Belum ada laporan yang siap dipublikasikan. Selesaikan penanganan dan unggah foto bukti di halaman Laporan Warga.
-      </div>
-    )
+  const focusUploadForm = () => {
+    const node = uploadFormRef.current
+    if (!node) return
+    node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const field = node.querySelector('textarea')
+    if (field) field.focus({ preventScroll: true })
   }
 
+  const finishAction = async (id, message) => {
+    await refreshReports()
+    await loadDetail(id)
+    setNotice(message)
+  }
+
+  const handleStart = async () => {
+    if (!report || !canStart || actionLoading) return
+    setActionLoading('start')
+    setFormError('')
+    setNotice('')
+    try {
+      await mulaiPenangananLaporan(report.id_laporan)
+      await finishAction(report.id_laporan, 'Penanganan dimulai dan tersimpan di backend.')
+    } catch (error) {
+      setFormError(error?.message || 'Gagal memulai penanganan.')
+    } finally {
+      setActionLoading('')
+    }
+  }
+
+  const handleFile = (event) => {
+    const file = event.target.files?.[0] || null
+    setFotoError('')
+    setFoto(null)
+    setFotoPreview('')
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFotoError('Pilih foto JPEG, PNG, atau WebP.')
+      event.target.value = ''
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setFotoError('Ukuran foto maksimal 8 MB.')
+      event.target.value = ''
+      return
+    }
+    setFoto(file)
+    setFotoPreview(URL.createObjectURL(file))
+  }
+
+  const handleUpload = async (event) => {
+    event.preventDefault()
+    if (!report || !canUpload || actionLoading) return
+    if (catatan.trim().length < 3) {
+      setFotoError('Catatan penanganan minimal 3 karakter.')
+      return
+    }
+    if (!foto) {
+      setFotoError('Pilih foto bukti perbaikan terlebih dahulu.')
+      return
+    }
+
+    setActionLoading('upload')
+    setFotoError('')
+    setFormError('')
+    setNotice('')
+    try {
+      const response = await simpanBuktiPenanganan(report.id_laporan, {
+        catatanPenanganan: catatan.trim(),
+        kondisiPenerangan: kondisi,
+        fotoBukti: foto,
+      })
+      const hasil = response?.data
+      await refreshReports()
+      await loadDetail(report.id_laporan)
+
+      if (hasil?.selesai) {
+        setNotice(hasil?.pesan || response?.message || 'Bukti perbaikan tervalidasi AI.')
+        setCatatan('')
+        setFoto(null)
+        setFotoPreview('')
+      } else {
+        setFotoError(hasil?.pesan || response?.message || 'Bukti tersimpan, tetapi belum tervalidasi AI.')
+      }
+    } catch (error) {
+      setFotoError(error?.message || 'Gagal menyimpan bukti ke backend.')
+    } finally {
+      setActionLoading('')
+    }
+  }
+
+  const handlePublish = async (event) => {
+    event.preventDefault()
+    if (!report || !canPublish || !judulValid || !isiValid || actionLoading) return
+    setActionLoading('publish')
+    setFormError('')
+    setNotice('')
+    try {
+      await publikasikanPerbaikan(report.id_laporan, {
+        judul: judul.trim(),
+        isi: isi.trim(),
+      })
+      await refreshReports()
+      await loadDetail(report.id_laporan)
+      setNotice('Artikel perbaikan berhasil diterbitkan dan diteruskan ke aplikasi warga.')
+      if (onPublished) onPublished()
+    } catch (error) {
+      setFormError(error?.message || 'Artikel perbaikan gagal diterbitkan.')
+    } finally {
+      setActionLoading('')
+    }
+  }
+
+  const beforePhoto = report?.foto || ''
+  const afterPhoto = report?.foto_bukti_url || report?.foto_bukti || ''
+
   return (
-    <div className="pp-split">
-      <ul className="pp-list" aria-label="Laporan siap dipublikasikan">
-        {reports.map((report) => (
-          <li key={report.id_laporan}>
-            <button
-              type="button"
-              className="pp-item"
-              aria-current={selected?.id_laporan === report.id_laporan}
-              onClick={() => setSelectedId(report.id_laporan)}
-            >
-              <i className="pp-dot pp-tone-selesai" />
-              <span className="pp-item-text">
-                <strong>{report.keterangan_lokasi || 'Lokasi tidak tersedia'}</strong>
-                <span>{CATEGORY_LABELS[report.kategori] || report.kategori} · {report.id_laporan}</span>
-                <span>Selesai ditangani · {formatDate(report.tanggal_penanganan || report.updated_at)}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+    <div className="pp-panel">
+      <div className="pp-detail-head">
+        <h2>Progres Perbaikan</h2>
+        <p>Pilih laporan, mulai penanganan, unggah bukti, dan terbitkan artikel perbaikan.</p>
+      </div>
 
-      <section className="pp-detail" aria-labelledby="pp-publish-title">
-        {selected ? (
-          <>
-            <header className="pp-detail-head">
-              <div className="pp-detail-tags">
-                <span className="pp-badge pp-tone-selesai">Siap dipublikasikan</span>
-                <span className="pp-id">{selected.id_laporan}</span>
-              </div>
-              <h2 id="pp-publish-title">{selected.keterangan_lokasi || 'Lokasi tidak tersedia'}</h2>
-              <p>{selected.deskripsi || 'Deskripsi tidak tersedia'}</p>
-            </header>
+      <div className="pp-report-picker">
+        <label htmlFor="pp-report-select">Laporan yang ditangani</label>
+        <select
+          id="pp-report-select"
+          className="pp-input"
+          value={selectedId}
+          onChange={handleSelect}
+          disabled={reportsLoading}
+        >
+          <option value="">Pilih laporan…</option>
+          {reports.map((item) => (
+            <option key={item.id_laporan} value={item.id_laporan}>
+              {reportNumber(item)} · {item.keterangan_lokasi || 'Lokasi tidak tersedia'} · {reportStatusLabel(item)}
+            </option>
+          ))}
+        </select>
+        {reportsError && <p className="pp-note pp-note-error" role="alert">{reportsError}</p>}
+      </div>
 
-            <div className="pp-photos">
-              <figure>
-                <figcaption>Foto sebelum · jalan gelap</figcaption>
-                {selected.foto
-                  ? <SafeImage src={selected.foto} alt={`Foto sebelum ${selected.id_laporan}`} fallback="Foto sebelum tidak tersedia" />
-                  : <p className="pp-note">Tidak ada foto sebelum.</p>}
-              </figure>
-              <figure>
-                <figcaption>Foto sesudah · lampu terang</figcaption>
-                {selected.foto_bukti_url
-                  ? <SafeImage src={selected.foto_bukti_url} alt={`Foto sesudah ${selected.id_laporan}`} fallback="Foto sesudah tidak tersedia" />
-                  : <p className="pp-note">Belum ada foto sesudah.</p>}
-              </figure>
-            </div>
+      {!selectedId ? <div className="pp-empty">Pilih laporan untuk melihat progres perbaikan.</div>
+        : detailLoading && !detail ? <div className="pp-empty">Memuat detail laporan…</div>
+          : detailError ? <div className="pp-empty" role="alert"><p>{detailError}</p></div>
+            : !report ? <div className="pp-empty">Laporan tidak ditemukan.</div>
+              : (
+                <div className="pp-detail">
+                  <header className="pp-detail-head">
+                    <div className="pp-detail-tags">
+                      <span className={`pp-badge ${finished ? 'pp-tone-selesai' : report.status === 'diterima' ? 'pp-tone-verifikasi' : 'pp-tone-proses'}`}>
+                        {finished ? 'Selesai ditangani' : report.status === 'diterima' ? 'Siap ditangani' : 'Dalam proses'}
+                      </span>
+                      {published && <span className="pp-badge pp-tone-selesai">Sudah dipublikasikan</span>}
+                      <span className="pp-id">{reportNumber(report)}</span>
+                    </div>
+                    <h2>{report.keterangan_lokasi || 'Lokasi tidak tersedia'}</h2>
+                    <p>{report.deskripsi || 'Deskripsi tidak tersedia'}</p>
+                  </header>
 
-            <dl className="pp-facts">
-              <div><dt>Kategori</dt><dd>{CATEGORY_LABELS[selected.kategori] || selected.kategori}</dd></div>
-              <div><dt>Kondisi penerangan</dt><dd>{LIGHTING_LABELS[selected.kondisi_penerangan] || 'Belum diketahui'}</dd></div>
-              <div><dt>Catatan perbaikan</dt><dd>{selected.catatan_penanganan || 'Belum ada catatan.'}</dd></div>
-            </dl>
+                  <dl className="pp-facts">
+                    <div><dt>Status laporan</dt><dd>{STATUS_LABELS[report.status] || report.status || '—'}</dd></div>
+                    <div><dt>Status penanganan</dt><dd>{HANDLING_LABELS[report.status_penanganan] || report.status_penanganan || 'Belum tersedia'}</dd></div>
+                    <div><dt>Kategori</dt><dd>{CATEGORY_LABELS[report.kategori] || report.kategori || '—'}</dd></div>
+                    <div><dt>Tanggal laporan</dt><dd>{formatDate(report.tanggal_laporan)}</dd></div>
+                    <div><dt>Kondisi awal (AI)</dt><dd>{aiLightingLabel(ai?.analisis_ai?.lighting_class) !== 'Tidak tersedia' ? aiLightingLabel(ai?.analisis_ai?.lighting_class) : LIGHTING_LABELS[String(report.kondisi_penerangan || '').toLowerCase()] || 'Belum diketahui'}</dd></div>
+                    <div><dt>Kondisi setelah perbaikan</dt><dd>{LIGHTING_LABELS[String(report.kondisi_penerangan || '').toLowerCase()] || 'Belum diketahui'}</dd></div>
+                  </dl>
 
-            <form className="pp-form pp-panel" onSubmit={submit}>
-              <h3>Susun artikel perbaikan</h3>
-              <label htmlFor="pp-judul">Judul artikel</label>
-              <input
-                id="pp-judul"
-                className="pp-input"
-                value={judul}
-                onChange={(event) => setJudul(event.target.value)}
-                maxLength={150}
-                required
-              />
-              <label htmlFor="pp-isi">Keterangan lengkap</label>
-              <textarea
-                id="pp-isi"
-                className="pp-input"
-                rows="6"
-                value={isi}
-                onChange={(event) => setIsi(event.target.value)}
-                maxLength={5000}
-                required
-              />
-              <small>Minimal 20 karakter. Foto sebelum dan sesudah otomatis diambil dari laporan.</small>
-              {!judulValid && <small className="pp-note-error">Judul minimal 5 karakter.</small>}
-              {!isiValid && <small className="pp-note-error">Keterangan minimal 20 karakter.</small>}
-              {formError && <p className="pp-note pp-note-error" role="alert">{formError}</p>}
-              {notice && <p className="pp-note pp-note-success" role="status">{notice}</p>}
-              <div className="pp-actions">
-                <button type="submit" className="pp-btn pp-btn-primary" disabled={!canSubmit}>
-                  {saving ? 'Menerbitkan…' : 'Terbitkan artikel perbaikan'}
-                </button>
-              </div>
-            </form>
-          </>
-        ) : <div className="pp-empty">Pilih laporan dari daftar.</div>}
-      </section>
+                  <div className="pp-photos">
+                    <figure>
+                      <figcaption>Foto sebelum perbaikan</figcaption>
+                      <ZoomablePhoto
+                        src={beforePhoto}
+                        alt={`Foto sebelum perbaikan ${reportNumber(report)}`}
+                        fallback="Foto sebelum tidak tersedia"
+                      />
+                    </figure>
+                    <figure>
+                      <figcaption>Foto bukti perbaikan</figcaption>
+                      <ZoomablePhoto
+                        src={afterPhoto}
+                        alt={`Foto bukti perbaikan ${reportNumber(report)}`}
+                        fallback="Foto bukti belum tersedia"
+                      />
+                    </figure>
+                  </div>
+
+                  {ai && (
+                    <section className="pp-ai-panel">
+                      <h3>Hasil validasi AI</h3>
+                      <dl className="pp-facts">
+                        <div><dt>Hasil validasi</dt><dd>{ai.hasil_validasi || 'Tidak tersedia'}</dd></div>
+                        <div><dt>Status foto</dt><dd>{aiPhotoStatusLabel(ai.analisis_ai?.photo_status)}</dd></div>
+                        <div><dt>Kelas pencahayaan</dt><dd>{aiLightingLabel(ai.analisis_ai?.lighting_class)}</dd></div>
+                        <div><dt>Confidence</dt><dd>{formatConfidence(ai.analisis_ai?.confidence ?? ai.cnn_confidence)}</dd></div>
+                        <div><dt>Pesan</dt><dd>{ai.analisis_ai?.pesan || ai.catatan || 'Tidak tersedia'}</dd></div>
+                      </dl>
+                    </section>
+                  )}
+
+                  {report.catatan_penanganan && (
+                    <div className="pp-existing-note">
+                      <strong>Catatan penanganan tersimpan</strong>
+                      <p>{report.catatan_penanganan}</p>
+                    </div>
+                  )}
+
+                  {isPerluBukti && (
+                    <div className="pp-callout pp-callout-warning">
+                      <strong>Bukti perbaikan belum tersedia</strong>
+                      <p>Laporan ini sudah selesai ditangani, tetapi foto bukti perbaikan belum ada. Lengkapi bukti agar artikel dapat diterbitkan setelah lolos validasi AI.</p>
+                      <button type="button" className="pp-btn pp-btn-primary" onClick={focusUploadForm}>
+                        Lengkapi Bukti Perbaikan
+                      </button>
+                    </div>
+                  )}
+
+                  {isMenungguValidasi && (
+                    <div className="pp-callout pp-callout-info">
+                      <strong>Bukti perbaikan belum lolos validasi AI</strong>
+                      <p>{lastValidationNote || 'Bukti perbaikan sudah diunggah, tetapi belum tervalidasi AI. Periksa alasan lalu unggah ulang bukti yang lebih jelas.'}</p>
+                      <button type="button" className="pp-btn" onClick={focusUploadForm}>
+                        Unggah Ulang Bukti
+                      </button>
+                    </div>
+                  )}
+
+                  {notice && <p className="pp-note pp-note-success" role="status">{notice}</p>}
+                  {formError && <p className="pp-note pp-note-error" role="alert">{formError}</p>}
+
+                  {canStart && (
+                    <div className="pp-update">
+                      <h3>Mulai penanganan</h3>
+                      <p className="pp-note">Laporan sudah tervalidasi AI. Mulai penanganan agar form bukti perbaikan tersedia.</p>
+                      <button type="button" className="pp-btn pp-btn-primary" disabled={actionLoading === 'start'} onClick={handleStart}>
+                        {actionLoading === 'start' ? 'Memulai…' : 'Mulai Penanganan'}
+                      </button>
+                    </div>
+                  )}
+
+                  {!canStart && !canUpload && !finished && report.status === 'diproses' && (
+                    <p className="pp-note pp-note-error">Status penanganan belum siap untuk unggah bukti. Muat ulang halaman atau periksa status laporan.</p>
+                  )}
+
+                  {['diajukan', 'diproses_ai'].includes(report.status) && (
+                    <p className="pp-note">Laporan masih menunggu validasi AI. Penanganan dapat dimulai setelah laporan berstatus tervalidasi.</p>
+                  )}
+
+                  {['ditolak', 'gagal_validasi'].includes(report.status) && (
+                    <p className="pp-note pp-note-error">
+                      {report.status === 'ditolak'
+                        ? 'Laporan dinyatakan tidak valid oleh AI. Laporan ini tidak dapat ditangani.'
+                        : 'Validasi AI belum berhasil. Coba ulang validasi dari halaman Laporan Warga.'}
+                    </p>
+                  )}
+
+                  {canUpload && (
+                    <form className="pp-form pp-update" onSubmit={handleUpload} ref={uploadFormRef}>
+                      <h3>
+                        {isPerluBukti
+                          ? 'Lengkapi bukti perbaikan'
+                          : isMenungguValidasi
+                            ? 'Unggah ulang bukti perbaikan'
+                            : 'Unggah bukti perbaikan'}
+                      </h3>
+                      <p className="pp-note">
+                        {isMenungguValidasi
+                          ? 'Bukti sebelumnya belum lolos validasi AI. Gunakan foto perbaikan yang jelas dan pastikan lampu sudah menyala terang.'
+                          : 'Validasi tetap dilakukan backend/AI. Status selesai hanya berubah bila foto dinilai layak dan kondisi penerangan terang.'}
+                      </p>
+                      <label htmlFor="pp-catatan">Catatan penanganan</label>
+                      <textarea
+                        id="pp-catatan"
+                        className="pp-input"
+                        rows="3"
+                        maxLength={2000}
+                        value={catatan}
+                        onChange={(event) => setCatatan(event.target.value)}
+                        placeholder="Jelaskan tindakan perbaikan yang dilakukan…"
+                        required
+                      />
+                      <label htmlFor="pp-kondisi">Kondisi penerangan setelah perbaikan</label>
+                      <select id="pp-kondisi" className="pp-input" value={kondisi} onChange={(event) => setKondisi(event.target.value)}>
+                        <option value="baik">Baik / terang</option>
+                        <option value="redup">Redup</option>
+                        <option value="gelap">Masih gelap / bermasalah</option>
+                        <option value="belum_diketahui">Belum diketahui</option>
+                      </select>
+                      <label htmlFor="pp-foto">Foto bukti perbaikan (JPEG/PNG/WebP, maks. 8 MB)</label>
+                      <input
+                        id="pp-foto"
+                        className="pp-input pp-file-input"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleFile}
+                        required
+                      />
+                      {fotoPreview && (
+                        <div className="pp-photo-preview-wrap">
+                          <span>Pratinjau bukti</span>
+                          <img className="pp-photo pp-photo-preview" src={fotoPreview} alt="Pratinjau foto bukti perbaikan" />
+                        </div>
+                      )}
+                      {fotoError && <p className="pp-note pp-note-error" role="alert">{fotoError}</p>}
+                      <button type="submit" className="pp-btn pp-btn-primary" disabled={actionLoading === 'upload'}>
+                        {actionLoading === 'upload' ? 'Menyimpan…' : 'Kirim bukti untuk validasi AI'}
+                      </button>
+                    </form>
+                  )}
+
+                  {canPublish && (
+                    <form className="pp-form pp-update" onSubmit={handlePublish}>
+                      <h3>Terbitkan artikel perbaikan</h3>
+                      <p className="pp-note">Artikel hanya dapat diterbitkan setelah laporan selesai ditangani dan bukti perbaikan lolos validasi AI.</p>
+                      <label htmlFor="pp-publish-judul">Judul artikel</label>
+                      <input
+                        id="pp-publish-judul"
+                        className="pp-input"
+                        value={judul}
+                        onChange={(event) => setJudul(event.target.value)}
+                        maxLength={150}
+                        required
+                      />
+                      <label htmlFor="pp-publish-isi">Keterangan lengkap</label>
+                      <textarea
+                        id="pp-publish-isi"
+                        className="pp-input"
+                        rows="6"
+                        value={isi}
+                        onChange={(event) => setIsi(event.target.value)}
+                        maxLength={5000}
+                        required
+                      />
+                      <small>Minimal 20 karakter. Foto sebelum dan sesudah otomatis diambil dari laporan.</small>
+                      {!judulValid && <small className="pp-note-error">Judul minimal 5 karakter.</small>}
+                      {!isiValid && <small className="pp-note-error">Keterangan minimal 20 karakter.</small>}
+                      <button type="submit" className="pp-btn pp-btn-primary" disabled={!canPublish || !judulValid || !isiValid || actionLoading === 'publish'}>
+                        {actionLoading === 'publish' ? 'Menerbitkan…' : 'Terbitkan artikel perbaikan'}
+                      </button>
+                    </form>
+                  )}
+
+                  {published && (
+                    <div className="pp-published-note" role="status">
+                      <strong>Artikel perbaikan sudah terbit</strong>
+                      <p>Artikel sudah diteruskan ke aplikasi warga. Lihat daftar artikel perbaikan terbit di bawah halaman ini.</p>
+                    </div>
+                  )}
+
+                  {progress.length > 0 && (
+                    <section className="pp-history">
+                      <h3>Riwayat progres</h3>
+                      <ol>
+                        {progress.map((item) => (
+                          <li key={item.id_progres}>
+                            <strong>{item.judul}</strong>
+                            <p>{item.deskripsi}</p>
+                            <small>{formatDate(item.tanggal_progres || item.created_at)}</small>
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  )}
+                </div>
+              )}
     </div>
   )
 }
 
-/* ===================== Tab 2: artikel terbit ===================== */
-function ArtikelTerbitTab({ refreshKey }) {
+/* ===================== Laporan Selesai ===================== */
+function LaporanSelesaiSection() {
+  const [reports, setReports] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    getLaporanDinasBackend()
+      .then((data) => {
+        const rows = Array.isArray(data) ? data : []
+        setReports(rows.filter(item => item.status === 'selesai'))
+        setLoading(false)
+      })
+      .catch((err) => {
+        setError('Gagal memuat laporan selesai.')
+        setLoading(false)
+      })
+  }, [])
+
+  if (loading) return <div className="pp-empty">Memuat laporan selesai…</div>
+  if (error) return <div className="pp-empty" role="alert">{error}</div>
+
+  return (
+    <div className="pp-panel">
+      <h2>Laporan Selesai Ditangani</h2>
+      {reports.length === 0 ? <p>Belum ada laporan selesai.</p> : (
+        <ul className="pp-list">
+          {reports.map(item => (
+            <li key={item.id_laporan} className="pp-list-item">
+              <strong>{reportNumber(item)}</strong> - {item.keterangan_lokasi}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/* ===================== Artikel Perbaikan Terbit ===================== */
+function PublishedRepairSection({ refreshKey }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     let active = true
-    setLoading(true)
     getArtikelJalan()
       .then((data) => {
         if (!active) return
-        setItems(Array.isArray(data) ? data : [])
+        const rows = (Array.isArray(data) ? data : []).filter((item) => item.perbaikan || item.id_laporan)
+        setItems(rows)
         setLoadError('')
       })
       .catch((error) => {
-        if (active) setLoadError(error?.message || 'Artikel perbaikan gagal dimuat.')
+        if (active) setLoadError(error?.message || 'Daftar artikel perbaikan gagal dimuat.')
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -276,24 +735,13 @@ function ArtikelTerbitTab({ refreshKey }) {
     [items],
   )
 
-  const remove = async (item) => {
-    if (!window.confirm(`Hapus artikel "${item.judul}"? Artikel akan hilang dari aplikasi warga.`)) return
-    setNotice('')
-    try {
-      await hapusArtikelJalan(item.id_artikel)
-      setItems((prev) => prev.filter((row) => row.id_artikel !== item.id_artikel))
-    } catch (error) {
-      setNotice(error?.message || 'Artikel gagal dihapus.')
-    }
-  }
-
-  if (loading) return <div className="pp-empty">Memuat artikel perbaikan…</div>
+  if (loading) return <div className="pp-empty">Memuat artikel perbaikan terbit…</div>
   if (loadError) return <div className="pp-empty" role="alert"><p>{loadError}</p></div>
-  if (!sorted.length) return <div className="pp-empty">Belum ada artikel perbaikan yang terbit.</div>
+  if (!sorted.length) return null
 
   return (
-    <>
-      {notice && <p className="pp-note pp-note-error" role="alert">{notice}</p>}
+    <div className="pp-published-list">
+      <h3>Artikel Perbaikan Terbit</h3>
       <div className="pp-articles">
         {sorted.map((item) => (
           <article key={item.id_artikel} className="pp-article">
@@ -304,36 +752,185 @@ function ArtikelTerbitTab({ refreshKey }) {
             <div className="pp-photos">
               <figure>
                 <figcaption>Sebelum</figcaption>
-                {item.gambar_sebelum
-                  ? <SafeImage src={item.gambar_sebelum} alt={`Foto sebelum ${item.judul}`} fallback="Foto sebelum tidak tersedia" />
-                  : <p className="pp-note">Tidak tersedia.</p>}
+                <ZoomablePhoto src={item.gambar_sebelum} alt={`Foto sebelum ${item.judul}`} fallback="Foto sebelum tidak tersedia" />
               </figure>
               <figure>
                 <figcaption>Sesudah</figcaption>
-                {item.gambar
-                  ? <SafeImage src={item.gambar} alt={`Foto sesudah ${item.judul}`} fallback="Foto sesudah tidak tersedia" />
-                  : <p className="pp-note">Tidak tersedia.</p>}
+                <ZoomablePhoto src={item.gambar} alt={`Foto sesudah ${item.judul}`} fallback="Foto sesudah tidak tersedia" />
               </figure>
             </div>
             <h2>{item.judul}</h2>
+            {item.nomor_laporan && <p className="pp-article-loc">Sumber: Laporan Warga <span className="pp-id">{item.nomor_laporan}</span></p>}
             {item.lokasi && <p className="pp-article-loc">{item.lokasi}</p>}
             <p className="pp-article-body">{item.isi}</p>
-            <div className="pp-actions">
-              <span className="pp-id">Laporan: {item.id_laporan || '—'}</span>
-              <button type="button" className="pp-btn pp-btn-danger" onClick={() => remove(item)}>Hapus</button>
-            </div>
           </article>
         ))}
       </div>
-    </>
+    </div>
   )
 }
 
-/* ===================== Halaman ===================== */
+/* ===================== B. Artikel Eksternal ===================== */
+function ArtikelEksternalSection({ refreshKey, setRefreshKey }) {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [formError, setFormError] = useState('')
+  const [judul, setJudul] = useState('')
+  const [url, setUrl] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getArtikelTerkait()
+      .then((data) => {
+        if (!active) return
+        setItems(Array.isArray(data) ? data : [])
+        setLoadError('')
+      })
+      .catch((error) => {
+        if (active) setLoadError(error?.message || 'Daftar artikel eksternal gagal dimuat.')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [refreshKey])
+
+  const sorted = useMemo(
+    () => [...items].sort(
+      (a, b) => (new Date(b.tanggal_terbit || b.created_at).getTime() || 0) - (new Date(a.tanggal_terbit || a.created_at).getTime() || 0),
+    ),
+    [items],
+  )
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setFormError('')
+    setNotice('')
+
+    const judulFinal = judul.trim()
+    const urlFinal = url.trim()
+    if (judulFinal.length < 5) { setFormError('Judul artikel minimal 5 karakter.'); return }
+    if (judulFinal.length > 150) { setFormError('Judul artikel maksimal 150 karakter.'); return }
+    if (!urlFinal) { setFormError('URL tautan website wajib diisi.'); return }
+    try {
+      const parsed = new URL(urlFinal)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        setFormError('URL harus diawali dengan http:// atau https://')
+        return
+      }
+    } catch {
+      setFormError('URL tautan website tidak valid.')
+      return
+    }
+
+    setSaving(true)
+    try {
+      const created = await buatArtikelJalan({
+        judul: judulFinal,
+        kategori: 'PJU',
+        lokasi: '',
+        isi: buildExternalIsi(judulFinal, urlFinal),
+        sumber_url: urlFinal,
+      })
+      if (created) setItems((prev) => [created, ...prev])
+      setJudul('')
+      setUrl('')
+      setNotice('Artikel eksternal berhasil disimpan dan diteruskan ke aplikasi warga.')
+      if (setRefreshKey) setRefreshKey((key) => key + 1)
+    } catch (error) {
+      setFormError(error?.message || 'Gagal menyimpan artikel eksternal.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const remove = async (item) => {
+    if (!window.confirm(`Hapus artikel eksternal "${item.judul}"?`)) return
+    setNotice('')
+    setFormError('')
+    try {
+      await hapusArtikelJalan(item.id_artikel)
+      setItems((prev) => prev.filter((row) => row.id_artikel !== item.id_artikel))
+      setNotice('Artikel eksternal berhasil dihapus.')
+      if (setRefreshKey) setRefreshKey((key) => key + 1)
+    } catch (error) {
+      setFormError(error?.message || 'Artikel eksternal gagal dihapus.')
+    }
+  }
+
+  return (
+    <div className="pp-panel">
+      <div className="pp-detail-head">
+        <h2>Artikel Eksternal</h2>
+        <p>Tambahkan tautan artikel atau informasi dari website eksternal. Artikel disimpan di backend dan ikut diteruskan ke aplikasi warga melalui endpoint artikel publik.</p>
+      </div>
+
+      <form className="pp-form" onSubmit={submit}>
+        <label htmlFor="ae-judul">Judul artikel</label>
+        <input
+          id="ae-judul"
+          className="pp-input"
+          value={judul}
+          onChange={(event) => setJudul(event.target.value)}
+          maxLength={150}
+          required
+          placeholder="Contoh: Panduan pemeliharaan lampu jalan LED"
+        />
+        <label htmlFor="ae-url">URL atau tautan website</label>
+        <input
+          id="ae-url"
+          className="pp-input"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          maxLength={500}
+          required
+          placeholder="https://example.com/artikel-penerangan-jalan"
+        />
+        <small>Keterangan singkat disusun otomatis dari judul dan URL agar backend tetap memenuhi kontrak isi minimal 20 karakter. Tidak ada ringkasan atau isi palsu yang dibuat.</small>
+        {formError && <p className="pp-note pp-note-error" role="alert">{formError}</p>}
+        {notice && <p className="pp-note pp-note-success" role="status">{notice}</p>}
+        <div className="pp-actions">
+          <button type="submit" className="pp-btn pp-btn-primary" disabled={saving}>
+            {saving ? 'Menyimpan…' : 'Simpan Artikel Eksternal'}
+          </button>
+        </div>
+      </form>
+
+      <div className="pp-articles pp-external-list">
+        <h3>Daftar Artikel Eksternal</h3>
+        {loading ? <div className="pp-empty">Memuat artikel eksternal…</div>
+          : loadError ? <div className="pp-empty" role="alert">{loadError}</div>
+            : sorted.length === 0 ? <div className="pp-empty">Belum ada artikel eksternal yang ditambahkan.</div>
+              : sorted.map((item) => (
+                <article key={item.id_artikel} className="pp-article">
+                  <div className="pp-article-meta">
+                    <span className="pp-badge pp-tone-selesai">Eksternal</span>
+                    <time>{formatDate(item.tanggal_terbit || item.created_at)}</time>
+                  </div>
+                  <h2>{item.judul}</h2>
+                  {item.sumber_url && (
+                    <a href={item.sumber_url} target="_blank" rel="noreferrer" className="pp-btn pp-btn-primary pp-link-button">
+                      Buka tautan website
+                    </a>
+                  )}
+                  {item.isi && <p className="pp-article-body">{item.isi}</p>}
+                  <div className="pp-actions">
+                    <span className="pp-id">ID: {item.id_artikel}</span>
+                    <button type="button" className="pp-btn pp-btn-danger" onClick={() => remove(item)}>Hapus</button>
+                  </div>
+                </article>
+              ))}
+      </div>
+    </div>
+  )
+}
+
+/* ===================== Halaman Utama ===================== */
 function PublikasiProgres() {
   const [searchParams] = useSearchParams()
-  const initialId = searchParams.get('laporan') || ''
-  const [tab, setTab] = useState('siap')
+  const laporanParam = searchParams.get('laporan') || ''
+  const [tab, setTab] = useState('progres')
   const [refreshKey, setRefreshKey] = useState(0)
 
   return (
@@ -341,22 +938,25 @@ function PublikasiProgres() {
       <main className="pp-page">
         <header className="pp-header">
           <h1>Publikasi Progres</h1>
-          <p>Terbitkan artikel perbaikan dari laporan yang sudah selesai ditangani, lalu pantau artikel yang tampil di aplikasi warga.</p>
+          <p>Kelola progres perbaikan laporan warga dan artikel eksternal yang diteruskan ke aplikasi warga.</p>
         </header>
 
         <div className="pp-tabs" role="tablist" aria-label="Bagian publikasi">
-          <button type="button" role="tab" aria-selected={tab === 'siap'} className="pp-tab" onClick={() => setTab('siap')}>Siap dipublikasikan</button>
-          <button type="button" role="tab" aria-selected={tab === 'terbit'} className="pp-tab" onClick={() => setTab('terbit')}>Artikel terbit</button>
+          <button type="button" role="tab" aria-selected={tab === 'progres'} className="pp-tab" onClick={() => setTab('progres')}>Progres Perbaikan</button>
+          <button type="button" role="tab" aria-selected={tab === 'selesai'} className="pp-tab" onClick={() => setTab('selesai')}>Laporan Selesai</button>
+          <button type="button" role="tab" aria-selected={tab === 'eksternal'} className="pp-tab" onClick={() => setTab('eksternal')}>Artikel Eksternal</button>
         </div>
 
-        {tab === 'siap'
-          ? (
-            <SiapPublikasiTab
-              initialId={initialId}
-              onPublished={() => setRefreshKey((key) => key + 1)}
-            />
-          )
-          : <ArtikelTerbitTab refreshKey={refreshKey} />}
+        {tab === 'progres' ? (
+          <>
+            {laporanParam && <p className="pp-note pp-selected-note">Laporan dipilih dari halaman sebelumnya. ID laporan: <span className="pp-id">{laporanParam}</span></p>}
+            <ProgresPerbaikanSection onPublished={() => setRefreshKey((key) => key + 1)} />
+          </>
+        ) : tab === 'selesai' ? (
+          <LaporanSelesaiSection />
+        ) : (
+          <ArtikelEksternalSection refreshKey={refreshKey} setRefreshKey={setRefreshKey} />
+        )}
       </main>
     </Layout>
   )

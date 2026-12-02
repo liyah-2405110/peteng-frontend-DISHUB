@@ -319,3 +319,169 @@ textarea.pp-input { resize: vertical; min-height: 70px; }
   .pp-facts > div { grid-template-columns: 1fr; gap: 3px; }
   .pp-articles { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   Progres Perbaikan + Artikel Eksternal
+   ========================================================================== */
+.pp-progress-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pp-report-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.pp-report-picker label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pp-report-picker .pp-input {
+  max-width: 720px;
+}
+
+/* Detail di dalam panel tidak perlu kartu kedua */
+.pp-panel > .pp-detail {
+  margin-top: 14px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.pp-panel > .pp-detail > .pp-detail-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.pp-selected-note {
+  padding: 8px 12px;
+  background: rgba(0, 229, 255, 0.06);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  border-radius: var(--radius-md);
+}
+
+.pp-ai-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.pp-ai-panel h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 13px;
+}
+
+.pp-existing-note,
+.pp-published-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+}
+
+.pp-existing-note {
+  color: var(--text-secondary);
+  background: var(--bg-pill);
+  border-left: 2px solid var(--color-cyan);
+}
+
+.pp-existing-note strong,
+.pp-published-note strong {
+  color: #fff;
+}
+
+.pp-existing-note p,
+.pp-published-note p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.pp-published-note {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.pp-photo-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.pp-file-input {
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.pp-file-input::file-selector-button {
+  margin-right: 10px;
+  padding: 5px 12px;
+  color: var(--color-cyan);
+  background: transparent;
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pp-photos .photo-zoom-btn {
+  width: 100%;
+}
+
+.pp-photos .photo-zoom-btn img {
+  max-height: 260px;
+}
+
+.pp-published-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.pp-published-list > h3,
+.pp-articles > h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #fff;
+  font-size: 14px;
+}
+
+.pp-link-button {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+.pp-external-list {
+  margin-top: 20px;
+}
+
+@media (max-width: 650px) {
+  .pp-report-picker .pp-input {
+    max-width: none;
+  }
+}

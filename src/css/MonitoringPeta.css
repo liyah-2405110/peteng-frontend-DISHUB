@@ -1076,3 +1076,47 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ==========================================================================
+   Tata letak baru: peta memenuhi lebar konten, daftar laporan di bawah peta
+   ========================================================================== */
+.radar-map-card {
+  width: 100%;
+}
+
+/* Peta lebih lega karena tidak lagi berbagi lebar dengan kolom kanan */
+.leaflet-map-shell {
+  min-height: clamp(380px, 58vh, 620px);
+}
+
+.monitoringpeta-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: clamp(12px, 1.6vw, 20px);
+}
+
+.monitoringpeta-lower-grid > * {
+  min-width: 0;
+  height: 100%;
+}
+
+.monitoringpeta-lower-grid .report-list-scroll {
+  max-height: 560px;
+}
+
+@media (max-width: 1050px) {
+  .monitoringpeta-lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .monitoringpeta-lower-grid .report-list-scroll {
+    max-height: 360px;
+  }
+}
+
+@media (max-width: 700px) {
+  .leaflet-map-shell {
+    min-height: 320px;
+  }
+}

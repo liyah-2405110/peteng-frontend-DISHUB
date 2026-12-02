@@ -20,6 +20,18 @@ export async function getArtikelJalan() {
   return json.data
 }
 
+// GET /api/dinas/artikel-terkait (khusus dashboard DISHUB)
+export async function getArtikelTerkait() {
+  const res = await authFetch('/api/dinas/artikel-terkait')
+  const json = await readResponse(res, 'Gagal mengambil artikel terkait dari backend')
+
+  if (!Array.isArray(json.data)) {
+    throw new Error('Respons backend tidak menyediakan daftar artikel terkait')
+  }
+
+  return json.data
+}
+
 // POST /api/dinas/artikel
 export async function buatArtikelJalan(payload) {
   const res = await authFetch('/api/dinas/artikel', {

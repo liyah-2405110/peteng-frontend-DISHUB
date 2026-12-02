@@ -1166,3 +1166,235 @@
 /* Foto bukti perbaikan tampil selebar panel */
 .laporan-warga-page .before-after-photos { grid-template-columns: minmax(0, 1fr); }
 .laporan-warga-page .before-after-photos > div { font-size: 11px; }
+
+/* ==========================================================================
+   Daftar ringkas + modal detail Laporan Warga
+   ========================================================================== */
+.laporan-warga-page .report-list-panel {
+  width: 100%;
+}
+
+.laporan-warga-page .queue-table td:nth-child(6) {
+  white-space: nowrap;
+}
+
+.btn-detail-laporan {
+  padding: 6px 12px;
+  color: var(--color-cyan);
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-detail-laporan:hover {
+  background: rgba(0, 229, 255, 0.16);
+  border-color: var(--color-cyan);
+}
+
+.btn-detail-laporan:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
+}
+
+/* ---------- Modal detail ---------- */
+.lw-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(12px, 3vw, 40px);
+  overflow-y: auto;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(4px);
+}
+
+.lw-modal-card {
+  width: min(980px, 100%);
+  margin: auto;
+  padding: clamp(16px, 2vw, 24px);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.lw-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.lw-modal-header > div {
+  min-width: 0;
+}
+
+.lw-modal-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  color: var(--text-secondary);
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lw-modal-close:hover {
+  color: #04121f;
+  background: var(--color-cyan);
+  border-color: var(--color-cyan);
+}
+
+.lw-modal-close:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
+}
+
+.lw-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 16px;
+}
+
+.lw-detail-status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lw-handling-pill {
+  display: inline-flex;
+  padding: 4px 9px;
+  color: var(--text-secondary);
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.lw-photo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lw-photo-section h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 13px;
+}
+
+.lw-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lw-photo-grid figure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  background: var(--bg-pill);
+  border-radius: var(--radius-md);
+}
+
+.lw-photo-grid figcaption {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.laporan-warga-page .lw-detail-photo {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  background: var(--bg-deep);
+  border-radius: var(--radius-sm);
+}
+
+.laporan-warga-page .lw-photo-grid .safe-image-fallback {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 12px;
+  color: var(--text-muted);
+  background: var(--bg-deep);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  text-align: center;
+}
+
+.lw-retry-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: var(--radius-sm);
+}
+
+.lw-retry-box p {
+  margin: 0;
+  color: #fbbf24;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lw-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lw-action-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lw-modal-actions .lw-action-note {
+  margin-right: auto;
+  max-width: 560px;
+}
+
+@media (max-width: 700px) {
+  .lw-photo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lw-modal {
+    padding: 10px;
+  }
+}

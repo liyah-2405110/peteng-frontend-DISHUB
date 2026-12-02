@@ -1,0 +1,124 @@
+/* ---------- Foto yang dapat diperbesar ---------- */
+.photo-zoom-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: zoom-in;
+}
+
+.photo-zoom-btn img {
+  transition: filter 0.2s ease;
+}
+
+.photo-zoom-btn:hover img {
+  filter: brightness(1.06);
+}
+
+.photo-zoom-btn:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
+}
+
+.photo-zoom-hint {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  color: #e2e8f0;
+  background: rgba(2, 8, 23, 0.78);
+  border: 1px solid rgba(226, 232, 240, 0.18);
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+
+.photo-zoom-btn:hover .photo-zoom-hint,
+.photo-zoom-btn:focus-visible .photo-zoom-hint {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.photo-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* ---------- Lightbox ---------- */
+.photo-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 4vw, 48px);
+  background: rgba(2, 6, 23, 0.92);
+  backdrop-filter: blur(4px);
+}
+
+.photo-lightbox-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  max-width: min(1200px, 94vw);
+  max-height: 90vh;
+  margin: 0;
+}
+
+.photo-lightbox-image {
+  display: block;
+  max-width: 100%;
+  max-height: 82vh;
+  object-fit: contain;
+  background: var(--bg-deep, #020617);
+  border: 1px solid rgba(226, 232, 240, 0.16);
+  border-radius: var(--radius-md);
+}
+
+.photo-lightbox-figure figcaption {
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.photo-lightbox-close {
+  position: absolute;
+  top: clamp(12px, 2vw, 24px);
+  right: clamp(12px, 2vw, 24px);
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(226, 232, 240, 0.24);
+  border-radius: 999px;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.photo-lightbox-close:hover {
+  color: #04121f;
+  background: var(--color-cyan, #00e5ff);
+  border-color: var(--color-cyan, #00e5ff);
+}
+
+.photo-lightbox-close:focus-visible {
+  outline: 2px solid var(--color-cyan, #00e5ff);
+  outline-offset: 2px;
+}

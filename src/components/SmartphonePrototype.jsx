@@ -205,10 +205,6 @@ function SmartphonePrototype() {
         <PhoneFrame screenId={activeScreen} variant="main" />
         <PhoneFrame screenId={rightScreen} variant="right" onSelect={setActiveScreen} />
       </div>
-
-      <p className="sp-disclaimer">
-        Ilustrasi antarmuka aplikasi mobile warga PETENG berdasarkan fitur pelaporan PJU, pemilihan lokasi, rute penerangan, dan status tindak lanjut.
-      </p>
     </div>
   )
 }

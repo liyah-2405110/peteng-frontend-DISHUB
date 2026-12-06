@@ -88,6 +88,9 @@ function LandingPage() {
             <a href="#tentang" className="lp-nav-link" onClick={closeMenu}>
               Tentang
             </a>
+            <a href="#alur" className="lp-nav-link" onClick={closeMenu}>
+              Alur Penggunaan
+            </a>
             <Link to="/login" className="lp-btn-login" onClick={closeMenu}>
               Login
             </Link>

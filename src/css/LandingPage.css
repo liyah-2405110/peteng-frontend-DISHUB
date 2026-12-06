@@ -42,7 +42,8 @@
 .lp-brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
   text-decoration: none;
   color: #ffffff;
 }
@@ -64,11 +65,13 @@
 .lp-brand-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .lp-brand-name {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 16.5px;
+  font-weight: 800;
   letter-spacing: 0.03em;
   color: #ffffff;
   line-height: 1.15;
@@ -1007,5 +1010,25 @@
   .sp-phone-left,
   .sp-phone-right {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .lp-navbar-inner {
+    gap: 12px;
+    padding: 10px 16px;
+  }
+  .lp-navbar .lp-brand {
+    gap: 10px;
+  }
+  .lp-navbar .lp-brand-logo {
+    height: 38px;
+    padding: 2px 8px 7px;
+  }
+  .lp-navbar .lp-brand-name {
+    font-size: 14.5px;
+  }
+  .lp-navbar .lp-brand-sub {
+    font-size: 10px;
   }
 }

@@ -61,8 +61,12 @@ function LandingPage() {
       {/* ==================== NAVBAR ==================== */}
       <header className="lp-navbar">
         <div className="lp-container lp-navbar-inner">
-          <a href="#beranda" className="lp-brand" onClick={closeMenu} aria-label="PETENG Indramayu">
+          <a href="#beranda" className="lp-brand" onClick={closeMenu}>
             <img src={logoPeteng} alt="Logo PETENG Indramayu" className="lp-brand-logo" />
+            <div className="lp-brand-text">
+              <span className="lp-brand-name">PETENG-DISHUB</span>
+              <span className="lp-brand-sub">Dinas Perhubungan Kab. Indramayu</span>
+            </div>
           </a>
 
           <button

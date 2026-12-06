@@ -48,13 +48,13 @@ const STATUS_LABELS = {
   selesai_ditangani: 'Selesai ditangani',
   perlu_penanganan: 'Perlu penanganan',
   dalam_penanganan: 'Dalam penanganan',
-  menunggu_verifikasi: 'Menunggu validasi bukti',
+  menunggu_verifikasi: 'Dalam penanganan',
 }
 
 const HANDLING_LABELS = {
   perlu_penanganan: 'Perlu penanganan',
   dalam_penanganan: 'Dalam penanganan',
-  menunggu_verifikasi: 'Menunggu validasi AI atas bukti',
+  menunggu_verifikasi: 'Dalam penanganan',
   selesai_ditangani: 'Selesai ditangani',
 }
 
@@ -162,6 +162,16 @@ function aiLightingLabel(value) {
   return LIGHTING_LABELS[String(value).toLowerCase()] || value
 }
 
+function aiInitialLightingLabel(ai) {
+  const fromClass = aiLightingLabel(ai?.analisis_ai?.lighting_class)
+  if (fromClass !== 'Tidak tersedia') return fromClass
+  const level = Number(ai?.tingkat_kegelapan_ai)
+  if (level === 3) return LIGHTING_LABELS.gelap
+  if (level === 2) return LIGHTING_LABELS.redup
+  if (level === 1) return LIGHTING_LABELS.terang
+  return 'Belum diketahui'
+}
+
 /* ===================== A. Progres Perbaikan ===================== */
 function ProgresPerbaikanSection({ onPublished }) {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -262,21 +272,14 @@ function ProgresPerbaikanSection({ onPublished }) {
 
   const finished = isFinished(report)
   const published = isPublished(report)
-  const canStart = report?.status === 'diterima'
+  const canStart = Boolean(
+    report &&
+      report.status === 'diterima' &&
+      (!ai?.hasil_validasi || String(ai.hasil_validasi).toLowerCase() === 'valid'),
+  )
   const canUpload = canUploadEvidence(report)
   const canPublish = canPublishReport(report)
-  
-  // Perbaikan: Ganti reportGroup yang dihapus dengan kondisi boolean langsung
   const isPerluBukti = finished && !hasEvidence(report)
-  const isMenungguValidasi = report?.status_penanganan === 'menunggu_verifikasi'
-
-
-  const lastValidationNote = useMemo(() => {
-    const failures = progress.filter(
-      (item) => item.judul === 'Bukti perbaikan belum tervalidasi',
-    )
-    return failures.length ? failures[failures.length - 1].deskripsi : ''
-  }, [progress])
 
   const judulValid = judul.trim().length >= 5 && judul.trim().length <= 150
   const isiValid = isi.trim().length >= 20 && isi.trim().length <= 5000
@@ -374,13 +377,13 @@ function ProgresPerbaikanSection({ onPublished }) {
       await refreshReports()
       await loadDetail(report.id_laporan)
 
-      if (hasil?.selesai) {
+      if (!hasil || hasil.selesai || hasil.status === 'selesai' || hasil.status_penanganan === 'selesai_ditangani') {
         setNotice(hasil?.pesan || response?.message || 'Bukti perbaikan berhasil disimpan. Status laporan diperbarui menjadi Selesai ditangani.')
         setCatatan('')
         setFoto(null)
         setFotoPreview('')
       } else {
-        setFotoError(hasil?.pesan || response?.message || 'Bukti perbaikan gagal diproses.')
+        setFotoError(hasil?.pesan || response?.message || 'Bukti perbaikan gagal disimpan.')
       }
     } catch (error) {
       setFotoError(error?.message || 'Gagal menyimpan bukti ke backend.')
@@ -396,13 +399,24 @@ function ProgresPerbaikanSection({ onPublished }) {
     setFormError('')
     setNotice('')
     try {
-      await publikasikanPerbaikan(report.id_laporan, {
+      const createdArticle = await publikasikanPerbaikan(report.id_laporan, {
         judul: judul.trim(),
         isi: isi.trim(),
       })
+      const publicArticles = await getArtikelJalan().catch(() => [])
+      const verifiedInPublicApi = Array.isArray(publicArticles) && publicArticles.some(
+        (item) => (createdArticle?.id_artikel && item.id_artikel === createdArticle.id_artikel)
+          || item.id_laporan === report.id_laporan,
+      )
       await refreshReports()
       await loadDetail(report.id_laporan)
-      setNotice('Artikel perbaikan berhasil diterbitkan dan diteruskan ke aplikasi warga.')
+      if (verifiedInPublicApi) {
+        setNotice('Artikel perbaikan berhasil diterbitkan dan telah tersedia di aplikasi warga.')
+      } else if (createdArticle?.id_artikel) {
+        setNotice('Artikel tersimpan di backend, tetapi belum terverifikasi pada daftar artikel aplikasi warga.')
+      } else {
+        setFormError('Backend tidak mengembalikan data artikel terbit. Muat ulang halaman untuk memastikan status publikasi.')
+      }
       if (onPublished) onPublished()
     } catch (error) {
       setFormError(error?.message || 'Artikel perbaikan gagal diterbitkan.')
@@ -463,7 +477,7 @@ function ProgresPerbaikanSection({ onPublished }) {
                     <div><dt>Status penanganan</dt><dd>{HANDLING_LABELS[report.status_penanganan] || report.status_penanganan || 'Belum tersedia'}</dd></div>
                     <div><dt>Kategori</dt><dd>{CATEGORY_LABELS[report.kategori] || report.kategori || '—'}</dd></div>
                     <div><dt>Tanggal laporan</dt><dd>{formatDate(report.tanggal_laporan)}</dd></div>
-                    <div><dt>Kondisi awal (AI)</dt><dd>{aiLightingLabel(ai?.analisis_ai?.lighting_class) !== 'Tidak tersedia' ? aiLightingLabel(ai?.analisis_ai?.lighting_class) : LIGHTING_LABELS[String(report.kondisi_penerangan || '').toLowerCase()] || 'Belum diketahui'}</dd></div>
+                    <div><dt>Kondisi awal (AI)</dt><dd>{aiInitialLightingLabel(ai)}</dd></div>
                     <div><dt>Kondisi setelah perbaikan</dt><dd>{LIGHTING_LABELS[String(report.kondisi_penerangan || '').toLowerCase()] || 'Belum diketahui'}</dd></div>
                   </dl>
 
@@ -516,16 +530,6 @@ function ProgresPerbaikanSection({ onPublished }) {
                     </div>
                   )}
 
-                  {isMenungguValidasi && (
-                    <div className="pp-callout pp-callout-info">
-                      <strong>Bukti perbaikan belum lolos validasi AI</strong>
-                      <p>{lastValidationNote || 'Bukti perbaikan sudah diunggah, tetapi belum tervalidasi AI. Periksa alasan lalu unggah ulang bukti yang lebih jelas.'}</p>
-                      <button type="button" className="pp-btn" onClick={focusUploadForm}>
-                        Unggah Ulang Bukti
-                      </button>
-                    </div>
-                  )}
-
                   {notice && <p className="pp-note pp-note-success" role="status">{notice}</p>}
                   {formError && <p className="pp-note pp-note-error" role="alert">{formError}</p>}
 
@@ -557,17 +561,9 @@ function ProgresPerbaikanSection({ onPublished }) {
 
                   {canUpload && (
                     <form className="pp-form pp-update" onSubmit={handleUpload} ref={uploadFormRef}>
-                      <h3>
-                        {isPerluBukti
-                          ? 'Lengkapi bukti perbaikan'
-                          : isMenungguValidasi
-                            ? 'Unggah ulang bukti perbaikan'
-                            : 'Unggah bukti perbaikan'}
-                      </h3>
+                      <h3>{isPerluBukti ? 'Lengkapi bukti perbaikan' : 'Unggah bukti perbaikan'}</h3>
                       <p className="pp-note">
-                        {isMenungguValidasi
-                          ? 'Unggah foto bukti perbaikan terbaru agar status laporan diperbarui menjadi Selesai ditangani.'
-                          : 'Setelah foto bukti perbaikan berhasil disimpan, status laporan otomatis berubah menjadi Selesai ditangani.'}
+                        Setelah foto bukti perbaikan berhasil disimpan, status laporan otomatis berubah menjadi Selesai ditangani.
                       </p>
                       <label htmlFor="pp-catatan">Catatan penanganan</label>
                       <textarea
@@ -644,7 +640,7 @@ function ProgresPerbaikanSection({ onPublished }) {
                   {published && (
                     <div className="pp-published-note" role="status">
                       <strong>Artikel perbaikan sudah terbit</strong>
-                      <p>Artikel sudah diteruskan ke aplikasi warga. Lihat daftar artikel perbaikan terbit di bawah halaman ini.</p>
+                      <p>Artikel perbaikan berhasil diterbitkan dan telah tersedia di aplikasi warga. Lihat riwayat lengkap pada tab Laporan Selesai.</p>
                     </div>
                   )}
 
@@ -669,103 +665,185 @@ function ProgresPerbaikanSection({ onPublished }) {
 }
 
 /* ===================== Laporan Selesai ===================== */
-function LaporanSelesaiSection() {
+function LaporanSelesaiSection({ onSelectReport }) {
   const [reports, setReports] = useState([])
+  const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    getLaporanDinasBackend()
-      .then((data) => {
-        const rows = Array.isArray(data) ? data : []
-        setReports(rows.filter(item => item.status === 'selesai'))
-        setLoading(false)
-      })
-      .catch((err) => {
-        setError('Gagal memuat laporan selesai.')
-        setLoading(false)
-      })
-  }, [])
-
-  if (loading) return <div className="pp-empty">Memuat laporan selesai…</div>
-  if (error) return <div className="pp-empty" role="alert">{error}</div>
-
-  return (
-    <div className="pp-panel">
-      <h2>Laporan Selesai Ditangani</h2>
-      {reports.length === 0 ? <p>Belum ada laporan selesai.</p> : (
-        <ul className="pp-list">
-          {reports.map(item => (
-            <li key={item.id_laporan} className="pp-list-item">
-              <strong>{reportNumber(item)}</strong> - {item.keterangan_lokasi}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-/* ===================== Artikel Perbaikan Terbit ===================== */
-function PublishedRepairSection({ refreshKey }) {
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
+  const [filter, setFilter] = useState('semua')
 
   useEffect(() => {
     let active = true
-    getArtikelJalan()
-      .then((data) => {
+    Promise.all([getLaporanDinasBackend(), getArtikelJalan()])
+      .then(([reportRows, articleRows]) => {
         if (!active) return
-        const rows = (Array.isArray(data) ? data : []).filter((item) => item.perbaikan || item.id_laporan)
-        setItems(rows)
-        setLoadError('')
+        const finishedRows = (Array.isArray(reportRows) ? reportRows : [])
+          .filter((item) => isFinished(item))
+          .sort((a, b) => (
+            (new Date(b.tanggal_penanganan || b.tanggal_laporan).getTime() || 0)
+            - (new Date(a.tanggal_penanganan || a.tanggal_laporan).getTime() || 0)
+          ))
+        setReports(finishedRows)
+        setArticles(Array.isArray(articleRows) ? articleRows : [])
+        setError('')
       })
-      .catch((error) => {
-        if (active) setLoadError(error?.message || 'Daftar artikel perbaikan gagal dimuat.')
+      .catch((err) => {
+        if (active) setError(err?.message || 'Gagal memuat riwayat laporan selesai dan data publikasi dari backend.')
       })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
     return () => { active = false }
-  }, [refreshKey])
+  }, [])
 
-  const sorted = useMemo(
-    () => [...items].sort(
-      (a, b) => (new Date(b.tanggal_terbit).getTime() || 0) - (new Date(a.tanggal_terbit).getTime() || 0),
-    ),
-    [items],
+  // Tentukan status publikasi murni berdasarkan keberadaan artikel di endpoint publik (/api/artikel)
+  // yang dikonsumsi oleh aplikasi mobile warga.
+  const articleMaps = useMemo(() => {
+    const byLaporan = new Map()
+    const byId = new Map()
+    articles.forEach((article) => {
+      if (article?.id_laporan) byLaporan.set(article.id_laporan, article)
+      if (article?.id_artikel) byId.set(article.id_artikel, article)
+    })
+    return { byLaporan, byId }
+  }, [articles])
+
+  const enrichedReports = useMemo(
+    () => reports.map((item) => {
+      const article = articleMaps.byLaporan.get(item.id_laporan)
+        || (item.id_artikel ? articleMaps.byId.get(item.id_artikel) : null)
+        || null
+      const publishedToMobile = Boolean(article && article.id_artikel)
+      return { report: item, article, publishedToMobile }
+    }),
+    [reports, articleMaps],
   )
 
-  if (loading) return <div className="pp-empty">Memuat artikel perbaikan terbit…</div>
-  if (loadError) return <div className="pp-empty" role="alert"><p>{loadError}</p></div>
-  if (!sorted.length) return null
+  const counts = useMemo(() => {
+    let published = 0
+    let unpublished = 0
+    enrichedReports.forEach((entry) => {
+      if (entry.publishedToMobile) published += 1
+      else unpublished += 1
+    })
+    return { total: enrichedReports.length, published, unpublished }
+  }, [enrichedReports])
+
+  const visibleEntries = useMemo(() => {
+    if (filter === 'published') return enrichedReports.filter((entry) => entry.publishedToMobile)
+    if (filter === 'unpublished') return enrichedReports.filter((entry) => !entry.publishedToMobile)
+    return enrichedReports
+  }, [enrichedReports, filter])
+
+  if (loading) return <div className="pp-empty">Memuat riwayat laporan selesai dan status publikasi…</div>
+  if (error) return <div className="pp-empty pp-note-error" role="alert"><p>{error}</p></div>
 
   return (
-    <div className="pp-published-list">
-      <h3>Artikel Perbaikan Terbit</h3>
-      <div className="pp-articles">
-        {sorted.map((item) => (
-          <article key={item.id_artikel} className="pp-article">
-            <div className="pp-article-meta">
-              <span className="pp-badge pp-tone-selesai">Perbaikan Dishub</span>
-              <time>{formatDate(item.tanggal_terbit)}</time>
-            </div>
-            <div className="pp-photos">
-              <figure>
-                <figcaption>Sebelum</figcaption>
-                <ZoomablePhoto src={item.gambar_sebelum} alt={`Foto sebelum ${item.judul}`} fallback="Foto sebelum tidak tersedia" />
-              </figure>
-              <figure>
-                <figcaption>Sesudah</figcaption>
-                <ZoomablePhoto src={item.gambar} alt={`Foto sesudah ${item.judul}`} fallback="Foto sesudah tidak tersedia" />
-              </figure>
-            </div>
-            <h2>{item.judul}</h2>
-            {item.nomor_laporan && <p className="pp-article-loc">Sumber: Laporan Warga <span className="pp-id">{item.nomor_laporan}</span></p>}
-            {item.lokasi && <p className="pp-article-loc">{item.lokasi}</p>}
-            <p className="pp-article-body">{item.isi}</p>
-          </article>
+    <div className="pp-panel pp-history-panel">
+      <div className="pp-detail-head">
+        <h2>Riwayat Laporan Selesai &amp; Status Publikasi</h2>
+        <p>Status publikasi diverifikasi langsung terhadap daftar artikel yang tersedia pada endpoint aplikasi warga.</p>
+      </div>
+
+      <div className="pp-summary-strip" aria-label="Ringkasan publikasi laporan selesai">
+        <span className="pp-summary-chip">Total selesai: <strong>{counts.total}</strong></span>
+        <span className="pp-summary-chip pp-summary-published">Sudah dipublikasikan: <strong>{counts.published}</strong></span>
+        <span className="pp-summary-chip pp-summary-pending">Belum dipublikasikan: <strong>{counts.unpublished}</strong></span>
+      </div>
+
+      <div className="pp-filter-pills" role="group" aria-label="Filter status publikasi">
+        {[
+          ['semua', `Semua (${counts.total})`],
+          ['published', `Sudah dipublikasikan (${counts.published})`],
+          ['unpublished', `Belum dipublikasikan (${counts.unpublished})`],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={`pp-filter-pill ${filter === key ? 'is-active' : ''}`}
+            onClick={() => setFilter(key)}
+          >
+            {label}
+          </button>
         ))}
       </div>
+
+      {visibleEntries.length === 0 ? (
+        <div className="pp-empty">
+          {reports.length === 0
+            ? 'Belum ada laporan yang selesai ditangani.'
+            : 'Tidak ada laporan selesai yang sesuai dengan filter publikasi ini.'}
+        </div>
+      ) : (
+        <div className="pp-completed-list">
+          {visibleEntries.map(({ report: item, article, publishedToMobile }) => {
+            const beforeSrc = article?.gambar_sebelum || item.foto || ''
+            const afterSrc = article?.gambar || item.foto_bukti_url || item.foto_bukti || ''
+            return (
+              <article key={item.id_laporan} className="pp-completed-card">
+                <header className="pp-completed-head">
+                  <div className="pp-detail-tags">
+                    <span className="pp-id">{reportNumber(item)}</span>
+                    <span className="pp-badge pp-tone-selesai">Selesai ditangani</span>
+                    <span className={`pp-badge ${publishedToMobile ? 'pp-tone-selesai' : 'pp-tone-proses'}`}>
+                      {publishedToMobile ? 'Sudah dipublikasikan' : 'Belum dipublikasikan'}
+                    </span>
+                  </div>
+                  <h3>{item.keterangan_lokasi || 'Lokasi tidak tersedia'}</h3>
+                </header>
+
+                <p className={`pp-pub-status-msg ${publishedToMobile ? 'is-published' : 'is-pending'}`} role="status">
+                  {publishedToMobile
+                    ? 'Artikel perbaikan berhasil diterbitkan dan telah tersedia di aplikasi warga.'
+                    : 'Laporan telah selesai ditangani, tetapi belum dipublikasikan ke aplikasi warga.'}
+                </p>
+
+                <dl className="pp-facts">
+                  <div><dt>Nomor laporan</dt><dd>{reportNumber(item)}</dd></div>
+                  <div><dt>Lokasi laporan</dt><dd>{item.keterangan_lokasi || 'Tidak tersedia'}</dd></div>
+                  <div><dt>Tanggal laporan</dt><dd>{formatDate(item.tanggal_laporan)}</dd></div>
+                  <div><dt>Tanggal penyelesaian penanganan</dt><dd>{item.tanggal_penanganan ? formatDate(item.tanggal_penanganan) : 'Belum tersedia'}</dd></div>
+                  <div><dt>Status publikasi</dt><dd>{publishedToMobile ? 'Sudah dipublikasikan' : 'Belum dipublikasikan'}</dd></div>
+                  <div><dt>Tanggal publikasi</dt><dd>{article?.tanggal_terbit ? formatDate(article.tanggal_terbit) : 'Belum tersedia'}</dd></div>
+                </dl>
+
+                {publishedToMobile && article ? (
+                  <div className="pp-article-summary">
+                    <div className="pp-article-summary-head">
+                      <strong>Informasi Artikel Diterbitkan</strong>
+                      <span className="pp-id">ID Artikel: {article.id_artikel}</span>
+                    </div>
+                    <h4>{article.judul}</h4>
+                    <p className="pp-article-body">{article.isi}</p>
+                    {(beforeSrc || afterSrc) && (
+                      <div className="pp-photos">
+                        <figure>
+                          <figcaption>Sebelum perbaikan</figcaption>
+                          <ZoomablePhoto src={beforeSrc} alt={`Foto sebelum ${reportNumber(item)}`} fallback="Foto sebelum tidak tersedia" />
+                        </figure>
+                        <figure>
+                          <figcaption>Sesudah perbaikan</figcaption>
+                          <ZoomablePhoto src={afterSrc} alt={`Foto sesudah ${reportNumber(item)}`} fallback="Foto sesudah tidak tersedia" />
+                        </figure>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="pp-completed-actions">
+                    <button
+                      type="button"
+                      className="pp-btn pp-btn-primary"
+                      onClick={() => onSelectReport && onSelectReport(item.id_laporan)}
+                    >
+                      {hasEvidence(item) ? 'Terbitkan di Progres Perbaikan' : 'Lengkapi Bukti di Progres Perbaikan'}
+                    </button>
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -928,17 +1006,22 @@ function ArtikelEksternalSection({ refreshKey, setRefreshKey }) {
 
 /* ===================== Halaman Utama ===================== */
 function PublikasiProgres() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const laporanParam = searchParams.get('laporan') || ''
   const [tab, setTab] = useState('progres')
   const [refreshKey, setRefreshKey] = useState(0)
+
+  const handleOpenInProgress = (idLaporan) => {
+    setSearchParams({ laporan: idLaporan }, { replace: true })
+    setTab('progres')
+  }
 
   return (
     <Layout>
       <main className="pp-page">
         <header className="pp-header">
           <h1>Publikasi Progres</h1>
-          <p>Kelola progres perbaikan laporan warga dan artikel eksternal yang diteruskan ke aplikasi warga.</p>
+          <p>Kelola progres perbaikan laporan warga, riwayat publikasi laporan selesai, dan artikel eksternal yang diteruskan ke aplikasi warga.</p>
         </header>
 
         <div className="pp-tabs" role="tablist" aria-label="Bagian publikasi">
@@ -953,7 +1036,7 @@ function PublikasiProgres() {
             <ProgresPerbaikanSection onPublished={() => setRefreshKey((key) => key + 1)} />
           </>
         ) : tab === 'selesai' ? (
-          <LaporanSelesaiSection />
+          <LaporanSelesaiSection key={refreshKey} onSelectReport={handleOpenInProgress} />
         ) : (
           <ArtikelEksternalSection refreshKey={refreshKey} setRefreshKey={setRefreshKey} />
         )}

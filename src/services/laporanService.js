@@ -27,6 +27,13 @@ export async function getDetailLaporanDinas(idLaporan) {
   return json.data
 }
 
+// GET /api/dinas/warga/:id_warga
+export async function getProfilPelaporDinas(idWarga) {
+  const res = await authFetch(`/api/dinas/warga/${encodeURIComponent(idWarga)}`)
+  const json = await readResponse(res, 'Gagal mengambil profil pelapor')
+  return json.data
+}
+
 export async function getDaftarLaporanDinas() {
   return {
     source: 'backend',

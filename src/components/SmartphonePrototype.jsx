@@ -47,7 +47,7 @@ function ScreenContent({ screenId }) {
         <div className="sp-section-lbl">Kondisi Penerangan Sekitar</div>
         <div className="sp-light-tiles">
           <div className="sp-tile sp-tile-dark">Gelap</div>
-          <div className="sp-tile sp-tile-dim">Remang</div>
+          <div className="sp-tile sp-tile-dim">Redup</div>
           <div className="sp-tile sp-tile-bright">Terang</div>
         </div>
         <MobileBottomNav activeIndex={0} />

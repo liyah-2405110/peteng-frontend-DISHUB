@@ -382,6 +382,164 @@ textarea.pp-input { resize: vertical; min-height: 76px; }
   margin-top: 20px;
 }
 
+/* ---------- Riwayat Laporan Selesai & Publikasi ---------- */
+.pp-history-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pp-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pp-summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: #f1f1ef;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.pp-summary-chip strong {
+  color: #172554;
+}
+
+.pp-summary-published {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.pp-summary-published strong {
+  color: #047857;
+}
+
+.pp-summary-pending {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.pp-summary-pending strong {
+  color: #b45309;
+}
+
+.pp-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pp-filter-pill {
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.pp-filter-pill:hover {
+  border-color: #172554;
+  color: #172554;
+}
+
+.pp-filter-pill.is-active {
+  background: #172554;
+  border-color: #172554;
+  color: #ffffff;
+}
+
+.pp-completed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pp-completed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-lg);
+}
+
+.pp-completed-head h3 {
+  margin: 8px 0 0;
+  color: #172554;
+  font-size: 15.5px;
+  overflow-wrap: anywhere;
+}
+
+.pp-pub-status-msg {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pp-pub-status-msg.is-published {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+
+.pp-pub-status-msg.is-pending {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.pp-article-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-md);
+}
+
+.pp-article-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pp-article-summary-head strong {
+  color: #172554;
+  font-size: 13px;
+}
+
+.pp-article-summary h4 {
+  margin: 0;
+  color: #172554;
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+
+.pp-completed-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
 @media (max-width: 650px) {
   .pp-photos { grid-template-columns: 1fr; }
   .pp-facts > div { grid-template-columns: 1fr; gap: 3px; }

@@ -61,12 +61,8 @@ function LandingPage() {
       {/* ==================== NAVBAR ==================== */}
       <header className="lp-navbar">
         <div className="lp-container lp-navbar-inner">
-          <a href="#beranda" className="lp-brand" onClick={closeMenu}>
-            <img src={logoPeteng} alt="Logo PETENG-DISHUB" className="lp-brand-logo" />
-            <div className="lp-brand-text">
-              <span className="lp-brand-name">PETENG-DISHUB</span>
-              <span className="lp-brand-sub">Dinas Perhubungan Kab. Indramayu</span>
-            </div>
+          <a href="#beranda" className="lp-brand" onClick={closeMenu} aria-label="PETENG Indramayu">
+            <img src={logoPeteng} alt="Logo PETENG Indramayu" className="lp-brand-logo" />
           </a>
 
           <button
@@ -112,10 +108,7 @@ function LandingPage() {
               </p>
 
               <div className="lp-hero-actions">
-                <Link to="/login" className="lp-btn lp-btn-primary">
-                  Login Petugas DISHUB
-                </Link>
-                <a href="#tentang" className="lp-btn lp-btn-outline">
+                <a href="#tentang" className="lp-btn lp-btn-primary">
                   Pelajari Tentang PETENG
                 </a>
               </div>
@@ -200,8 +193,8 @@ function LandingPage() {
                 <h3>Manfaat Bagi Masyarakat</h3>
                 <p>
                   Warga dapat mengirim laporan gangguan PJU kapan saja lengkap dengan lokasi GPS
-                  dan foto, mengakses peta rekomendasi rute malam, dan menerima notifikasi saat
-                  laporan selesai ditangani.
+                  dan foto, melihat rekomendasi rute berdasarkan kondisi penerangan, dan menerima
+                  notifikasi saat laporan selesai ditangani.
                 </p>
               </article>
 
@@ -267,28 +260,6 @@ function LandingPage() {
             </ol>
           </div>
         </section>
-
-        {/* ==================== BAGIAN PENUTUP ==================== */}
-        <section className="lp-section">
-          <div className="lp-container">
-            <div className="lp-cta-card">
-              <div className="lp-cta-copy">
-                <span className="lp-eyebrow">MULAI KOLABORASI</span>
-                <h2>Bersama Wujudkan Jalan yang Terang dan Nyaman</h2>
-                <p>
-                  Laporkan kondisi Penerangan Jalan Umum yang bermasalah melalui aplikasi mobile
-                  PETENG, atau masuk ke portal operasional DISHUB untuk memantau dan
-                  menindaklanjuti laporan masyarakat.
-                </p>
-              </div>
-              <div className="lp-cta-actions">
-                <Link to="/login" className="lp-btn lp-btn-primary">
-                  Login ke Portal DISHUB
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       {/* ==================== FOOTER ==================== */}
@@ -296,7 +267,7 @@ function LandingPage() {
         <div className="lp-container lp-footer-grid">
           <div className="lp-footer-brand">
             <div className="lp-brand">
-              <img src={logoPeteng} alt="Logo PETENG-DISHUB" className="lp-brand-logo" />
+              <img src={logoPeteng} alt="Logo PETENG Indramayu" className="lp-brand-logo" />
               <div className="lp-brand-text">
                 <span className="lp-brand-name">PETENG-DISHUB</span>
                 <span className="lp-brand-sub">Dinas Perhubungan Kab. Indramayu</span>
@@ -312,7 +283,6 @@ function LandingPage() {
             <a href="#beranda">Beranda</a>
             <a href="#tentang">Tentang PETENG</a>
             <a href="#alur">Alur Penggunaan</a>
-            <Link to="/login">Login Petugas</Link>
           </div>
 
           <div className="lp-footer-info">

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { ZoomablePhoto } from '../components/PhotoLightbox'
 import {
   getLaporanDinasBackend,
   getDetailLaporanDinas,
+  getProfilPelaporDinas,
   retryValidasiAI,
 } from '../services/laporanService'
 import '../css/LaporanWarga.css'
@@ -40,7 +41,7 @@ const CATEGORY_OPTIONS = [
 const HANDLING_LABELS = {
   perlu_penanganan: 'Perlu penanganan',
   dalam_penanganan: 'Dalam penanganan',
-  menunggu_verifikasi: 'Menunggu validasi AI atas bukti',
+  menunggu_verifikasi: 'Dalam penanganan',
   selesai_ditangani: 'Selesai ditangani',
 }
 const LIGHTING_LABELS = {
@@ -75,6 +76,44 @@ function formatConfidence(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return String(value)
   return number <= 1 ? `${(number * 100).toFixed(1)}%` : `${number.toFixed(1)}%`
+}
+
+function getOperationalStatusBadge(report) {
+  const status = report?.status || ''
+  const handling = report?.status_penanganan || ''
+  if (status === 'selesai' || handling === 'selesai_ditangani') {
+    return { label: 'Selesai ditangani', tone: 'status-selesai' }
+  }
+  if (status === 'diproses' || handling === 'dalam_penanganan' || handling === 'menunggu_verifikasi') {
+    return { label: 'Dalam penanganan', tone: 'status-diproses' }
+  }
+  if (status === 'diterima' || handling === 'perlu_penanganan') {
+    return { label: 'Perlu penanganan', tone: 'status-diterima' }
+  }
+  if (status === 'diajukan') {
+    return { label: 'Menunggu divalidasi AI', tone: 'status-diajukan' }
+  }
+  if (status === 'diproses_ai') {
+    return { label: 'AI sedang memvalidasi', tone: 'status-diproses_ai' }
+  }
+  if (status === 'ditolak') {
+    return { label: 'Laporan tidak valid', tone: 'status-ditolak' }
+  }
+  if (status === 'gagal_validasi') {
+    return { label: 'Validasi gagal', tone: 'status-gagal_validasi' }
+  }
+  return { label: STATUS_LABELS[status] || status || '—', tone: `status-${status || 'unknown'}` }
+}
+
+function UserIconBadge({ size = 'sm' }) {
+  return (
+    <span className={`lw-avatar lw-avatar-${size}`} aria-hidden="true">
+      <svg width={size === 'lg' ? 24 : 18} height={size === 'lg' ? 24 : 18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+        <circle cx="12" cy="7" r="4" />
+      </svg>
+    </span>
+  )
 }
 
 function aiPhotoStatusLabel(value) {
@@ -117,6 +156,13 @@ function LaporanWarga() {
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
+  const [showPelapor, setShowPelapor] = useState(true)
+  const detailRequestRef = useRef(0)
+  const [pelaporModal, setPelaporModal] = useState(null)
+  const [pelaporProfile, setPelaporProfile] = useState(null)
+  const [pelaporLoading, setPelaporLoading] = useState(false)
+  const [pelaporError, setPelaporError] = useState('')
+  const pelaporRequestRef = useRef(0)
   const [activeTab, setActiveTab] = useState('Semua')
   const [searchQuery, setSearchQuery] = useState('')
   const [filterKategori, setFilterKategori] = useState('Semua')
@@ -139,14 +185,23 @@ function LaporanWarga() {
 
   const loadDetail = useCallback(async (id) => {
     if (!id) return
+    const requestId = detailRequestRef.current + 1
+    detailRequestRef.current = requestId
     setDetailLoading(true)
     setDetailError('')
     try {
-      setDetail(await getDetailLaporanDinas(id))
+      const data = await getDetailLaporanDinas(id)
+      if (requestId === detailRequestRef.current) {
+        setDetail(data)
+      }
     } catch (error) {
-      setDetailError(error.message || 'Detail laporan gagal dimuat.')
+      if (requestId === detailRequestRef.current) {
+        setDetailError(error.message || 'Detail laporan gagal dimuat.')
+      }
     } finally {
-      setDetailLoading(false)
+      if (requestId === detailRequestRef.current) {
+        setDetailLoading(false)
+      }
     }
   }, [])
 
@@ -155,14 +210,64 @@ function LaporanWarga() {
     setDetailId(id)
     setDetail(null)
     setDetailError('')
+    setShowPelapor(true)
     loadDetail(id)
   }, [loadDetail])
 
   const closeDetail = useCallback(() => {
+    detailRequestRef.current += 1
     setDetailId('')
     setDetail(null)
     setDetailError('')
     setDetailLoading(false)
+  }, [])
+
+  const loadPelaporModal = useCallback(async (idWarga) => {
+    if (!idWarga || Number(idWarga) <= 0) {
+      setPelaporLoading(false)
+      setPelaporError('ID warga pada laporan ini tidak tersedia.')
+      return
+    }
+    const requestId = pelaporRequestRef.current + 1
+    pelaporRequestRef.current = requestId
+    setPelaporLoading(true)
+    setPelaporError('')
+    try {
+      const data = await getProfilPelaporDinas(idWarga)
+      if (requestId === pelaporRequestRef.current) {
+        setPelaporProfile(data || null)
+      }
+    } catch (error) {
+      if (requestId === pelaporRequestRef.current) {
+        setPelaporError(error?.message || 'Profil pelapor gagal dimuat.')
+      }
+    } finally {
+      if (requestId === pelaporRequestRef.current) {
+        setPelaporLoading(false)
+      }
+    }
+  }, [])
+
+  const openPelaporModal = useCallback((report) => {
+    if (!report) return
+    const idWarga = report.pelapor?.id_warga || report.id_warga
+    setPelaporModal({
+      id_laporan: report.id_laporan,
+      nomor_laporan: report.nomor_laporan || report.id_laporan,
+      id_warga: idWarga,
+      nama: report.pelapor?.nama || '',
+    })
+    setPelaporProfile(null)
+    setPelaporError('')
+    loadPelaporModal(idWarga)
+  }, [loadPelaporModal])
+
+  const closePelaporModal = useCallback(() => {
+    pelaporRequestRef.current += 1
+    setPelaporModal(null)
+    setPelaporProfile(null)
+    setPelaporError('')
+    setPelaporLoading(false)
   }, [])
 
   useEffect(() => {
@@ -193,12 +298,15 @@ function LaporanWarga() {
     return () => window.clearInterval(timer)
   }, [refreshReports, loadDetail, detailId])
 
-  // Kunci scroll dan dukung tombol Escape selama modal detail terbuka.
+  // Kunci scroll dan dukung tombol Escape selama modal detail atau modal profil pelapor terbuka.
   useEffect(() => {
-    if (!detailId) return undefined
+    if (!detailId && !pelaporModal) return undefined
 
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') closeDetail()
+      if (event.key === 'Escape') {
+        if (pelaporModal) closePelaporModal()
+        else closeDetail()
+      }
     }
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -208,7 +316,7 @@ function LaporanWarga() {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [detailId, closeDetail])
+  }, [detailId, pelaporModal, closeDetail, closePelaporModal])
 
   const counts = useMemo(() => ({
     semua: reports.length,
@@ -261,6 +369,7 @@ function LaporanWarga() {
 
   const modalReport = reports.find((item) => item.id_laporan === detailId) || null
   const reportDetail = detail?.laporan || modalReport
+  const pelapor = detail?.pelapor || null
   const progress = detail?.progres || []
   const ai = detail?.hasil_validasi_ai || reportDetail?.hasil_validasi_ai || null
   const published = Boolean(reportDetail?.id_artikel || modalReport?.sudah_dipublikasikan || modalReport?.id_artikel)
@@ -318,22 +427,37 @@ function LaporanWarga() {
             : loadError ? <div className="error-state" role="alert">{loadError}<button type="button" onClick={() => { setLoading(true); refreshReports().catch((e) => setLoadError(e.message)).finally(() => setLoading(false)) }}>Coba lagi</button></div>
               : filteredReports.length === 0 ? <p className="empty-state">Belum ada laporan untuk filter ini.</p>
                 : <div className="table-responsive"><table className="queue-table">
-                  <thead><tr><th>Nomor Laporan</th><th>Lokasi</th><th>Kategori</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead>
-                  <tbody>{filteredReports.map((item) => (
-                    <tr key={item.id_laporan} className="queue-row">
-                      <td>{item.nomor_laporan || item.id_laporan}</td>
-                      <td>{item.keterangan_lokasi || 'Lokasi tidak tersedia'}</td>
-                      <td>{CATEGORY_LABELS[item.kategori] || item.kategori || '—'}</td>
-                      <td>{formatDate(item.tanggal_laporan)}</td>
-                      <td>
-                        <span className={`status-pill status-${item.status || 'unknown'}`}>{STATUS_LABELS[item.status] || item.status || '—'}</span>
-                        {item.status_penanganan && <small className="handling-state-label">{HANDLING_LABELS[item.status_penanganan] || item.status_penanganan}</small>}
-                      </td>
-                      <td>
-                        <button type="button" className="btn-detail-laporan" onClick={() => openDetail(item.id_laporan)}>Lihat Detail</button>
-                      </td>
-                    </tr>
-                  ))}</tbody>
+                  <thead><tr><th>Profil Pelapor</th><th>Nomor Laporan</th><th>Lokasi</th><th>Kategori</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead>
+                  <tbody>{filteredReports.map((item) => {
+                    const badge = getOperationalStatusBadge(item)
+                    const rowPelapor = item.pelapor || (item.id_warga ? { id_warga: item.id_warga, nama: '' } : null)
+                    const reporterName = rowPelapor?.nama?.trim() || 'Nama tidak tersedia'
+                    return (
+                      <tr key={item.id_laporan} className="queue-row">
+                        <td className="lw-avatar-cell">
+                          <button
+                            type="button"
+                            className="lw-pelapor-cell-btn"
+                            onClick={() => openPelaporModal(item)}
+                            title={`Lihat profil pelapor: ${reporterName}`}
+                          >
+                            <UserIconBadge size="sm" />
+                            <span className="lw-pelapor-cell-name">{reporterName}</span>
+                          </button>
+                        </td>
+                        <td>{item.nomor_laporan || item.id_laporan}</td>
+                        <td>{item.keterangan_lokasi || 'Lokasi tidak tersedia'}</td>
+                        <td>{CATEGORY_LABELS[item.kategori] || item.kategori || '—'}</td>
+                        <td>{formatDate(item.tanggal_laporan)}</td>
+                        <td>
+                          <span className={`status-pill ${badge.tone}`}>{badge.label}</span>
+                        </td>
+                        <td>
+                          <button type="button" className="btn-detail-laporan" onClick={() => openDetail(item.id_laporan)}>Lihat Detail</button>
+                        </td>
+                      </tr>
+                    )
+                  })}</tbody>
                 </table></div>}
         </section>
 
@@ -360,14 +484,50 @@ function LaporanWarga() {
                   </div>
 
                   <dl className="report-facts">
-                    <div><dt>Pelapor</dt><dd>{reportDetail.pelapor_nama || modalReport?.pelapor_nama || 'Tidak tersedia'}</dd></div>
+                    <div><dt>Status validasi laporan</dt><dd>{STATUS_LABELS[reportDetail.status] || reportDetail.status || 'Tidak tersedia'}</dd></div>
+                    <div><dt>Status penanganan</dt><dd>{HANDLING_LABELS[reportDetail.status_penanganan] || reportDetail.status_penanganan || 'Belum tersedia'}</dd></div>
                     <div><dt>Kategori</dt><dd>{CATEGORY_LABELS[reportDetail.kategori] || reportDetail.kategori || 'Tidak tersedia'}</dd></div>
                     <div><dt>Tanggal laporan</dt><dd>{formatDate(reportDetail.tanggal_laporan)}</dd></div>
                     <div><dt>Lokasi</dt><dd>{reportDetail.keterangan_lokasi || 'Lokasi tidak tersedia'}</dd></div>
                     <div><dt>Koordinat</dt><dd>{reportDetail.latitude ?? '—'}, {reportDetail.longitude ?? '—'}</dd></div>
                     <div><dt>Deskripsi</dt><dd>{reportDetail.deskripsi || 'Deskripsi tidak tersedia'}</dd></div>
-                    <div><dt>Kondisi penerangan (AI awal)</dt><dd>{LIGHTING_LABELS[String(reportDetail.kondisi_penerangan || '').toLowerCase()] || 'Belum diketahui'}</dd></div>
+                    <div><dt>Kondisi penerangan (AI awal)</dt><dd>{aiLightingLabel(ai?.analisis_ai?.lighting_class) !== 'Tidak tersedia' ? aiLightingLabel(ai?.analisis_ai?.lighting_class) : LIGHTING_LABELS[String(reportDetail.kondisi_penerangan || '').toLowerCase()] || 'Belum diketahui'}</dd></div>
                   </dl>
+
+                  <section className="lw-pelapor-card" aria-label="Profil Pelapor">
+                    <div className="lw-pelapor-head">
+                      <div className="lw-pelapor-identity">
+                        <UserIconBadge size="lg" />
+                        <div>
+                          <h3>Profil Pelapor</h3>
+                          <p>{pelapor?.nama?.trim() || 'Identitas warga pengirim laporan'}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="lw-pelapor-toggle"
+                        aria-expanded={showPelapor}
+                        onClick={() => setShowPelapor((prev) => !prev)}
+                      >
+                        {showPelapor ? 'Tutup profil' : 'Buka profil'}
+                      </button>
+                    </div>
+                    {showPelapor && (
+                      detailLoading && !detail ? (
+                        <p className="lw-pelapor-note">Memuat profil pelapor…</p>
+                      ) : pelapor ? (
+                        <dl className="report-facts lw-pelapor-facts">
+                          <div><dt>Nama lengkap</dt><dd>{pelapor.nama?.trim() || 'Tidak tersedia'}</dd></div>
+                          <div><dt>ID warga</dt><dd>{pelapor.id_warga ?? reportDetail.id_warga ?? 'Tidak tersedia'}</dd></div>
+                          <div><dt>Email</dt><dd>{pelapor.email?.trim() || 'Tidak tersedia'}</dd></div>
+                          <div><dt>Nomor telepon</dt><dd>{pelapor.nomor_telepon?.trim() || 'Tidak tersedia'}</dd></div>
+                          <div><dt>Tanggal pendaftaran akun</dt><dd>{pelapor.created_at ? formatDate(pelapor.created_at) : 'Tidak tersedia'}</dd></div>
+                        </dl>
+                      ) : (
+                        <p className="lw-pelapor-note">Data profil pelapor tidak tersedia di database.</p>
+                      )
+                    )}
+                  </section>
 
                   <section className="lw-photo-section">
                     <h3>Foto laporan dan bukti</h3>
@@ -457,6 +617,66 @@ function LaporanWarga() {
                   <p className="lw-action-note">Form penanganan, unggah bukti, dan publikasi artikel dilakukan di halaman Publikasi Progres.</p>
                 </div>
               ) : null}
+            </div>
+          </div>
+        )}
+
+        {pelaporModal && (
+          <div className="lw-modal" role="dialog" aria-modal="true" aria-labelledby="lw-pelapor-modal-title" onClick={closePelaporModal}>
+            <div className="lw-modal-card lw-pelapor-modal-card" onClick={(event) => event.stopPropagation()}>
+              <header className="lw-modal-header">
+                <div className="lw-pelapor-identity">
+                  <UserIconBadge size="lg" />
+                  <div>
+                    <span className="section-eyebrow">PROFIL PELAPOR</span>
+                    <h2 id="lw-pelapor-modal-title" className="detail-ticket-id">
+                      {pelaporProfile?.nama?.trim() || pelaporModal.nama?.trim() || 'Nama tidak tersedia'}
+                    </h2>
+                    <p className="detail-road-title">
+                      Laporan terkait: {pelaporModal.nomor_laporan}
+                    </p>
+                  </div>
+                </div>
+                <button type="button" className="lw-modal-close" onClick={closePelaporModal} aria-label="Tutup profil pelapor">×</button>
+              </header>
+
+              <div className="lw-modal-body">
+                {pelaporLoading ? (
+                  <p className="empty-state">Memuat profil pelapor dari database…</p>
+                ) : pelaporError ? (
+                  <div className="error-state" role="alert">
+                    {pelaporError}
+                    {pelaporModal.id_warga > 0 && (
+                      <button type="button" onClick={() => loadPelaporModal(pelaporModal.id_warga)}>Coba lagi</button>
+                    )}
+                  </div>
+                ) : pelaporProfile ? (
+                  <dl className="report-facts">
+                    <div><dt>Nama lengkap</dt><dd>{pelaporProfile.nama?.trim() || 'Tidak tersedia'}</dd></div>
+                    <div><dt>ID warga</dt><dd>{pelaporProfile.id_warga ?? pelaporModal.id_warga ?? 'Tidak tersedia'}</dd></div>
+                    <div><dt>Email</dt><dd>{pelaporProfile.email?.trim() || 'Tidak tersedia'}</dd></div>
+                    <div><dt>Nomor telepon</dt><dd>{pelaporProfile.nomor_telepon?.trim() || 'Tidak tersedia'}</dd></div>
+                    <div><dt>Tanggal pendaftaran akun</dt><dd>{pelaporProfile.created_at ? formatDate(pelaporProfile.created_at) : 'Tidak tersedia'}</dd></div>
+                  </dl>
+                ) : (
+                  <p className="empty-state">Data profil pelapor tidak tersedia di database.</p>
+                )}
+
+                <footer className="lw-modal-actions">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => {
+                      const targetId = pelaporModal.id_laporan
+                      closePelaporModal()
+                      openDetail(targetId)
+                    }}
+                  >
+                    Lihat Detail Laporan
+                  </button>
+                  <button type="button" className="btn-sec-action" onClick={closePelaporModal}>Tutup</button>
+                </footer>
+              </div>
             </div>
           </div>
         )}

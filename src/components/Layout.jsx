@@ -8,8 +8,14 @@ import '../css/Layout.css'
 function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID tiket...' }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const auth = getAuth()
+  const [auth, setAuth] = useState(() => getAuth())
   const user = auth?.user || {}
+
+  useEffect(() => {
+    const syncAuth = () => setAuth(getAuth())
+    window.addEventListener('peteng:auth-updated', syncAuth)
+    return () => window.removeEventListener('peteng:auth-updated', syncAuth)
+  }, [])
 
   // Live WIB/GMT+7 clock
   const [timeStr, setTimeStr] = useState('')

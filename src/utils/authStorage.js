@@ -2,6 +2,7 @@ const KEY = 'dinas_auth'
 
 export function saveAuth({ token = null, user }) {
   localStorage.setItem(KEY, JSON.stringify({ token, user }))
+  window.dispatchEvent(new Event('peteng:auth-updated'))
 }
 
 export function getAuth() {

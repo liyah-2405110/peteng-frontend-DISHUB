@@ -1,10 +1,21 @@
-import { getToken, clearAuth } from '../utils/authStorage'
+import { getToken, getAuth, saveAuth, clearAuth } from '../utils/authStorage'
 import { supabase } from './supabaseClient'
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 
 export async function authFetch(path, options = {}) {
-  const token = getToken()
+  let token = getToken()
+  if (supabase) {
+    const { data } = await supabase.auth.getSession().catch(() => ({ data: null }))
+    const sessionToken = data?.session?.access_token
+    if (sessionToken && sessionToken !== token) {
+      token = sessionToken
+      const currentAuth = getAuth()
+      if (currentAuth) {
+        saveAuth({ token: sessionToken, user: currentAuth.user })
+      }
+    }
+  }
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
   const headers = {
     ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),

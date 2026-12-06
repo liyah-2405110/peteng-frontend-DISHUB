@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
-import { getDinasProfile, logoutDinas } from '../services/authService'
+import { getDinasProfile, logoutDinas, updateDinasProfile } from '../services/authService'
 import { getAuth } from '../utils/authStorage'
 import '../css/Pengaturan.css'
 
@@ -105,7 +105,6 @@ function Pengaturan() {
   const user = getAuth()?.user || {}
   const [tab, setTab] = useState('profil')
   const [profile, setProfile] = useState(null)
-  const [saved, setSaved] = useState(null) // { name, phone } hasil simpan terakhir
   const [draft, setDraft] = useState(null) // { name, phone } selama diedit
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
@@ -115,7 +114,13 @@ function Pengaturan() {
     let active = true
     getDinasProfile()
       .then((result) => { if (active) setProfile(result) })
-      .catch((error) => { console.error('Gagal memuat profil akun:', error) })
+      .catch((error) => {
+        console.error('Gagal memuat profil akun:', error)
+        if (active) {
+          setMessageTone('error')
+          setMessage(error?.message || 'Gagal memuat profil akun dari server.')
+        }
+      })
     return () => { active = false }
   }, [])
 
@@ -126,10 +131,10 @@ function Pengaturan() {
     return () => clearTimeout(timer)
   }, [message, messageTone])
 
-  // Nilai dasar: hasil simpan > profil > data sesi login
-  const baseName = saved?.name ?? profile?.nama_dinas_perhubungan ?? user.nama_dinas_perhubungan ?? ''
-  const basePhone = saved?.phone ?? profile?.nomor_telepon ?? user.nomor_telepon ?? ''
-  const email = profile?.email || user.email || ''
+  // Nilai dasar: profil terbaru dari server > data sesi login
+  const baseName = profile ? (profile.nama_dinas_perhubungan ?? '') : (user.nama_dinas_perhubungan ?? '')
+  const basePhone = profile ? (profile.nomor_telepon ?? '') : (user.nomor_telepon ?? '')
+  const email = profile ? (profile.email ?? '') : (user.email ?? '')
 
   const nameValue = draft?.name ?? baseName
   const phoneValue = draft?.phone ?? basePhone
@@ -142,7 +147,12 @@ function Pengaturan() {
 
   const setField = (key) => (event) => {
     setMessage('')
-    setDraft({ name: nameValue, phone: phoneValue, [key]: event.target.value })
+    const nextVal = event.target.value
+    setDraft((prev) => ({
+      name: prev?.name ?? baseName,
+      phone: prev?.phone ?? basePhone,
+      [key]: nextVal,
+    }))
   }
 
   const handleCancel = () => { setDraft(null); setMessage('') }
@@ -153,12 +163,14 @@ function Pengaturan() {
     setSaving(true)
     setMessage('')
     try {
-      // TODO: ganti dengan pemanggilan API ubah profil. Saat ini hanya mengubah tampilan.
-      await new Promise((resolve) => setTimeout(resolve, 400))
-      setSaved({ name: nameValue.trim(), phone: phoneClean })
+      const updated = await updateDinasProfile({
+        nama_dinas_perhubungan: nameValue.trim(),
+        nomor_telepon: phoneClean,
+      })
+      setProfile(updated)
       setDraft(null)
       setMessageTone('success')
-      setMessage('Perubahan profil disimpan.')
+      setMessage('Perubahan profil berhasil disimpan.')
     } catch (error) {
       setMessageTone('error')
       setMessage(error?.message || 'Perubahan gagal disimpan. Coba lagi.')

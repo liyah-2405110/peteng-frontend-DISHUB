@@ -375,12 +375,12 @@ function ProgresPerbaikanSection({ onPublished }) {
       await loadDetail(report.id_laporan)
 
       if (hasil?.selesai) {
-        setNotice(hasil?.pesan || response?.message || 'Bukti perbaikan tervalidasi AI.')
+        setNotice(hasil?.pesan || response?.message || 'Bukti perbaikan berhasil disimpan. Status laporan diperbarui menjadi Selesai ditangani.')
         setCatatan('')
         setFoto(null)
         setFotoPreview('')
       } else {
-        setFotoError(hasil?.pesan || response?.message || 'Bukti tersimpan, tetapi belum tervalidasi AI.')
+        setFotoError(hasil?.pesan || response?.message || 'Bukti perbaikan gagal diproses.')
       }
     } catch (error) {
       setFotoError(error?.message || 'Gagal menyimpan bukti ke backend.')
@@ -509,7 +509,7 @@ function ProgresPerbaikanSection({ onPublished }) {
                   {isPerluBukti && (
                     <div className="pp-callout pp-callout-warning">
                       <strong>Bukti perbaikan belum tersedia</strong>
-                      <p>Laporan ini sudah selesai ditangani, tetapi foto bukti perbaikan belum ada. Lengkapi bukti agar artikel dapat diterbitkan setelah lolos validasi AI.</p>
+                      <p>Laporan ini sudah selesai ditangani, tetapi foto bukti perbaikan belum ada. Lengkapi bukti agar artikel perbaikan dapat diterbitkan.</p>
                       <button type="button" className="pp-btn pp-btn-primary" onClick={focusUploadForm}>
                         Lengkapi Bukti Perbaikan
                       </button>
@@ -566,8 +566,8 @@ function ProgresPerbaikanSection({ onPublished }) {
                       </h3>
                       <p className="pp-note">
                         {isMenungguValidasi
-                          ? 'Bukti sebelumnya belum lolos validasi AI. Gunakan foto perbaikan yang jelas dan pastikan lampu sudah menyala terang.'
-                          : 'Validasi tetap dilakukan backend/AI. Status selesai hanya berubah bila foto dinilai layak dan kondisi penerangan terang.'}
+                          ? 'Unggah foto bukti perbaikan terbaru agar status laporan diperbarui menjadi Selesai ditangani.'
+                          : 'Setelah foto bukti perbaikan berhasil disimpan, status laporan otomatis berubah menjadi Selesai ditangani.'}
                       </p>
                       <label htmlFor="pp-catatan">Catatan penanganan</label>
                       <textarea
@@ -604,7 +604,7 @@ function ProgresPerbaikanSection({ onPublished }) {
                       )}
                       {fotoError && <p className="pp-note pp-note-error" role="alert">{fotoError}</p>}
                       <button type="submit" className="pp-btn pp-btn-primary" disabled={actionLoading === 'upload'}>
-                        {actionLoading === 'upload' ? 'Menyimpan…' : 'Kirim bukti untuk validasi AI'}
+                        {actionLoading === 'upload' ? 'Menyimpan…' : 'Simpan Bukti Perbaikan'}
                       </button>
                     </form>
                   )}
@@ -612,7 +612,7 @@ function ProgresPerbaikanSection({ onPublished }) {
                   {canPublish && (
                     <form className="pp-form pp-update" onSubmit={handlePublish}>
                       <h3>Terbitkan artikel perbaikan</h3>
-                      <p className="pp-note">Artikel hanya dapat diterbitkan setelah laporan selesai ditangani dan bukti perbaikan lolos validasi AI.</p>
+                      <p className="pp-note">Artikel dapat diterbitkan setelah laporan selesai ditangani dan memiliki foto bukti perbaikan.</p>
                       <label htmlFor="pp-publish-judul">Judul artikel</label>
                       <input
                         id="pp-publish-judul"

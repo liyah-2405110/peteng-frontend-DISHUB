@@ -1,80 +1,80 @@
 .login-page {
-  /*
-    Satuan skala. 1 "u" = 1px pada desain 1728 x 1117.
-    Ukuran mengecil mengikuti lebar dan tinggi jendela, tapi tidak pernah
-    lebih besar dari angka terakhir (0.75px).
-    Mau lebih kecil? Turunkan 0.75px (mis. 0.65px). Mau lebih besar? Naikkan (mis. 0.85px).
-  */
-  --u: clamp(0.45px, min(100vw / 1728, 100vh / 900), 0.75px);
-
   min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 20px 20px 13vh;
-  background-color: #f2f2f0;
-  font-family: 'Poppins', Arial, sans-serif;
+  padding: 24px;
+  background-color: #f1f1ef;
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .login-container {
-  width: calc(494 * var(--u));
-  max-width: 100%;
+  width: min(440px, 100%);
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 36px 32px;
+  box-shadow: 0 12px 32px rgba(23, 37, 84, 0.08);
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
 .login-logo {
-  width: calc(331 * var(--u));
+  width: 170px;
   max-width: 100%;
   height: auto;
-  margin-bottom: calc(38 * var(--u));
+  margin-bottom: 18px;
 }
 
 .login-container h1 {
-  margin: 0 0 calc(35 * var(--u));
-  font-size: calc(50 * var(--u));
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: #30385c;
+  margin: 0 0 6px;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #172554;
   text-align: center;
-  white-space: nowrap;
+}
+
+.login-subtitle {
+  margin: 0 0 24px;
+  font-size: 13px;
+  color: #64748b;
+  text-align: center;
 }
 
 .login-form {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: calc(34 * var(--u));
+  gap: 14px;
 }
 
 .login-form input {
   width: 100%;
-  height: calc(79 * var(--u));
-  padding: 0 calc(16 * var(--u));
-
-  border: 1px solid #30385c;
-  border-radius: calc(18 * var(--u));
-  background-color: transparent;
-
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: #ffffff;
   font-family: inherit;
-  font-size: calc(34 * var(--u));
+  font-size: 14px;
   font-weight: 400;
-  color: #30385c;
-
-  box-shadow: 0 calc(4 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.1);
+  color: #0f172a;
+  box-sizing: border-box;
   outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .login-form input::placeholder {
-  color: rgba(48, 56, 92, 0.7);
+  color: #94a3b8;
   opacity: 1;
 }
 
 .login-form input:focus {
-  box-shadow: 0 calc(4 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.1),
-    0 0 0 3px rgba(48, 56, 92, 0.25);
+  border-color: #172554;
+  box-shadow: 0 0 0 3px rgba(23, 37, 84, 0.14);
 }
 
 .login-password-field {
@@ -83,31 +83,32 @@
 }
 
 .login-form .login-password-field input {
-  padding-right: calc(60 * var(--u));
+  padding-right: 46px;
 }
 
 .login-form .password-visibility-toggle {
   position: absolute;
   top: 50%;
-  right: calc(12 * var(--u));
-  width: calc(42 * var(--u));
-  height: calc(42 * var(--u));
+  right: 8px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   margin: 0;
-  padding: calc(7 * var(--u));
+  padding: 6px;
   transform: translateY(-50%);
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #30385c;
+  color: #475569;
   box-shadow: none;
   cursor: pointer;
 }
 
 .login-form .password-visibility-toggle:hover,
 .login-form .password-visibility-toggle:active {
-  background: rgba(48, 56, 92, 0.08);
+  background: rgba(23, 37, 84, 0.08);
+  color: #172554;
   transform: translateY(-50%);
 }
 
@@ -123,41 +124,50 @@
 
 .password-visibility-toggle:focus-visible,
 .login-toast button:focus-visible,
-.btn-offline-bypass:focus-visible {
-  outline: 3px solid rgba(48, 56, 92, 0.45);
+.btn-offline-bypass:focus-visible,
+.login-back-link:focus-visible {
+  outline: 2px solid #172554;
   outline-offset: 2px;
 }
 
-.login-form button {
+.login-form .btn-login-submit {
   width: 100%;
-  height: calc(79 * var(--u));
-  margin-top: calc(22 * var(--u));
-
+  height: 46px;
+  margin-top: 6px;
   border: none;
-  border-radius: calc(18 * var(--u));
-  background-color: #30385c;
-  color: #f2f2f0;
-
+  border-radius: 10px;
+  background-color: #172554;
+  color: #ffffff;
   font-family: inherit;
-  font-size: calc(35 * var(--u));
-  font-weight: 400;
-
-  box-shadow: 0 calc(4 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.3);
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
   transition: background-color 0.2s, transform 0.1s;
 }
 
-.login-form button:hover {
-  background-color: #262d4c;
+.login-form .btn-login-submit:hover:not(:disabled) {
+  background-color: #1e3a8a;
 }
 
-.login-form button:active {
+.login-form .btn-login-submit:active {
   transform: scale(0.99);
 }
 
-.login-form button:disabled {
+.login-form .btn-login-submit:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.login-back-link {
+  margin-top: 18px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #172554;
+  text-decoration: none;
+}
+
+.login-back-link:hover {
+  text-decoration: underline;
 }
 
 .login-toast {
@@ -171,17 +181,17 @@
   gap: 12px;
   padding: 14px 16px;
   transform: translateX(-50%);
-  border: 1px solid rgba(198, 40, 40, 0.25);
+  border: 1px solid #fecaca;
   border-radius: 12px;
-  background: #fff;
-  color: #30385c;
-  box-shadow: 0 8px 24px rgba(20, 28, 55, 0.18);
+  background: #fef2f2;
+  color: #b91c1c;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
 }
 
 .login-toast p {
   flex: 1;
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -190,8 +200,8 @@
   padding: 2px 6px;
   border: 0;
   background: transparent;
-  color: #30385c;
-  font-size: 22px;
+  color: #b91c1c;
+  font-size: 20px;
   line-height: 1;
   cursor: pointer;
 }
@@ -201,18 +211,19 @@
   right: 16px;
   bottom: 16px;
   z-index: 9;
-  background: transparent;
-  border: 1px dashed #30385c;
-  color: #30385c;
+  background: #ffffff;
+  border: 1px dashed #172554;
+  color: #172554;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 7px 14px;
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .btn-offline-bypass:hover {
-  background: #30385c;
+  background: #172554;
   color: #ffffff;
-}
+}

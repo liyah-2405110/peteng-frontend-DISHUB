@@ -17,22 +17,23 @@
   justify-content: space-between;
   align-items: flex-end;
   gap: 18px;
-  padding: clamp(12px, 1.5vw, 18px) clamp(14px, 1.8vw, 20px);
+  padding: clamp(14px, 1.5vw, 20px) clamp(16px, 1.8vw, 22px);
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .monitoringpeta-page-heading h1 {
   margin: 5px 0;
-  color: #fff;
+  color: var(--color-navy);
   font-size: clamp(18px, 2.2vw, 23px);
 }
 
 .monitoringpeta-page-heading p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 /* ---------- Banner sumber data ---------- */
@@ -43,15 +44,16 @@
   gap: 10px;
   padding: 11px 14px;
   color: var(--text-secondary);
-  background: rgba(0, 229, 255, 0.06);
-  border: 1px solid rgba(0, 229, 255, 0.2);
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #172554;
   border-radius: var(--radius-md);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .monitoringpeta-source-banner strong {
-  color: var(--color-cyan);
-  font-size: 10px;
+  color: #172554;
+  font-size: 11px;
   letter-spacing: 0.04em;
 }
 
@@ -65,10 +67,11 @@
 }
 
 .monitoringpeta-map-filters {
-  padding: 12px 14px;
+  padding: 14px 16px;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .category-filter-select {
@@ -87,20 +90,25 @@
 
 .select-label {
   font-size: 12px;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
 .dark-select {
   width: 100%;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
   color: var(--text-main);
-  padding: 7px 12px;
+  padding: 8px 12px;
   border-radius: var(--radius-md);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   outline: none;
   cursor: pointer;
+}
+
+.dark-select:focus {
+  border-color: #172554;
 }
 
 /* ---------- Metric cards ---------- */
@@ -124,7 +132,7 @@
 
 .metric-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: #cbd5e1;
 }
 
 .metric-card-top {
@@ -149,8 +157,8 @@
 
 .metric-main-value .number {
   font-size: clamp(24px, 2.6vw, 32px);
-  font-weight: 700;
-  color: #ffffff;
+  font-weight: 800;
+  color: var(--color-navy);
   line-height: 1;
 }
 
@@ -161,7 +169,7 @@
 }
 
 .metric-subtext {
-  font-size: 11px;
+  font-size: 11.5px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -169,24 +177,19 @@
 
 .text-muted { color: var(--text-dim); }
 
-/* ---------- Peta + kolom kanan ---------- */
-.monitoringpeta-middle-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 0.85fr);
-  gap: clamp(12px, 1.6vw, 20px);
-  align-items: start;
-}
-
+/* ---------- Peta ---------- */
 .radar-map-card {
+  width: 100%;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: clamp(12px, 1.4vw, 18px);
+  padding: clamp(14px, 1.5vw, 20px);
   display: flex;
   flex-direction: column;
   gap: 14px;
   box-shadow: var(--shadow-card);
   min-width: 0;
+  box-sizing: border-box;
 }
 
 .radar-header {
@@ -208,9 +211,9 @@
 }
 
 .radar-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-navy);
 }
 
 .radar-static-badge {
@@ -218,11 +221,11 @@
   align-items: center;
   font-size: 10px;
   font-weight: 700;
-  color: var(--color-cyan);
-  background: rgba(0, 229, 255, 0.1);
-  padding: 2px 8px;
+  color: #172554;
+  background: rgba(23, 37, 84, 0.08);
+  padding: 3px 9px;
   border-radius: 10px;
-  border: 1px solid rgba(0, 229, 255, 0.3);
+  border: 1px solid rgba(23, 37, 84, 0.2);
 }
 
 .map-layer-note {
@@ -230,7 +233,6 @@
   font-size: 11px;
 }
 
-/* Toolbar ringkasan di atas peta (gaya pill seperti mockup) */
 .map-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -241,12 +243,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  background: var(--bg-pill);
-  border: 1px solid var(--border-subtle);
+  padding: 5px 11px;
+  background: #f1f1ef;
+  border: 1px solid #e2e8f0;
   border-radius: 999px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -257,21 +259,23 @@
 }
 
 .map-toolbar-pill b {
-  color: #ffffff;
+  color: var(--color-navy);
   font-weight: 700;
 }
 
 .leaflet-map-shell {
   position: relative;
   width: 100%;
-  height: clamp(320px, 52vh, 520px);
+  min-height: clamp(380px, 58vh, 600px);
   overflow: hidden;
-  border: 1px solid rgba(0, 229, 255, 0.15);
+  border: 1px solid #cbd5e1;
   border-radius: var(--radius-md);
-  background: #dce5eb;
+  background: #e2e8f0;
 }
 
 .leaflet-map-shell .leaflet-container {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   z-index: 1;
@@ -289,14 +293,14 @@
   width: 17px;
   height: 17px;
   margin: 3px;
-  border: 3px solid #fff;
+  border: 3px solid #ffffff;
   border-radius: 50%;
   background: var(--marker-color);
-  box-shadow: 0 1px 7px rgba(2, 8, 23, 0.8);
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.45);
 }
 
 .map-marker-selected {
-  outline: 3px solid rgba(0, 229, 255, 0.75);
+  outline: 3px solid #172554;
   outline-offset: 2px;
 }
 
@@ -320,7 +324,7 @@
 }
 
 .map-placeholder-message strong {
-  color: var(--color-cyan);
+  color: #172554;
   font-size: 15px;
 }
 
@@ -331,17 +335,18 @@
 
 .leaflet-map-shell .map-empty-message {
   z-index: 500;
-  background: #080e1b;
+  background: rgba(255, 255, 255, 0.88);
   pointer-events: none;
 }
 
 .map-network-warning {
   margin: 0;
-  padding: 8px 10px;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.08);
+  padding: 9px 12px;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .radar-footer {
@@ -351,34 +356,42 @@
   flex-wrap: wrap;
   gap: 8px 10px;
   padding: 10px 12px;
-  background: var(--bg-pill);
+  background: #f1f1ef;
+  border: 1px solid #e2e8f0;
   border-radius: var(--radius-md);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .radar-footer strong {
-  color: var(--color-cyan);
+  color: #172554;
 }
 
-/* ---------- Kolom kanan ---------- */
-.monitoringpeta-side-column {
-  display: flex;
-  flex-direction: column;
+/* ---------- Detail & List Lower Grid ---------- */
+.monitoringpeta-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: start;
   gap: clamp(12px, 1.6vw, 20px);
-  min-width: 0;
 }
 
-.priority-detail-card {
+.monitoringpeta-lower-grid > * {
+  min-width: 0;
+  height: 100%;
+}
+
+.priority-detail-card,
+.other-reports-list {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: clamp(12px, 1.4vw, 18px);
+  padding: clamp(14px, 1.5vw, 20px);
   display: flex;
   flex-direction: column;
   gap: 16px;
   box-shadow: var(--shadow-card);
   min-width: 0;
+  box-sizing: border-box;
 }
 
 .priority-tags {
@@ -390,34 +403,34 @@
 }
 
 .report-detail-badge {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
+  background: rgba(23, 37, 84, 0.08);
+  color: #172554;
   font-size: 10px;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 12px;
-  border: 1px solid rgba(239, 68, 68, 0.4);
+  border: 1px solid rgba(23, 37, 84, 0.2);
 }
 
 .ticket-id-tag {
   color: var(--text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .priority-title {
-  margin: 6px 0 2px;
+  margin: 6px 0 4px;
   font-size: clamp(15px, 1.4vw, 18px);
   font-weight: 700;
-  color: #ffffff;
-  line-height: 1.25;
+  color: var(--color-navy);
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .priority-location {
-  margin: 0 0 8px;
-  font-size: 12px;
+  margin: 0 0 10px;
+  font-size: 12.5px;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -432,9 +445,9 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid #cbd5e1;
   border-radius: var(--radius-md);
-  background: var(--bg-pill);
+  background: #f1f1ef;
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
@@ -451,7 +464,7 @@
 
 .priority-empty-state {
   padding: 18px 12px;
-  border: 1px dashed var(--border-subtle);
+  border: 1px dashed #cbd5e1;
   border-radius: var(--radius-md);
   text-align: center;
 }
@@ -468,10 +481,6 @@
   gap: 10px;
 }
 
-@media (max-width: 640px) {
-  .before-after-grid { grid-template-columns: 1fr; }
-}
-
 .visual-evidence-header {
   font-size: 10px;
   font-weight: 700;
@@ -483,9 +492,9 @@
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
-  max-height: 170px;
+  max-height: 140px;
   object-fit: cover;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid #e2e8f0;
   border-radius: var(--radius-md);
 }
 
@@ -495,9 +504,10 @@
   min-height: 100px;
   padding: 12px;
   color: var(--text-muted);
-  background: var(--bg-deep);
+  background: #f1f1ef;
+  border: 1px dashed #cbd5e1;
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: 11px;
   text-align: center;
 }
 
@@ -510,13 +520,14 @@
 
 .map-report-facts > div {
   display: grid;
-  grid-template-columns: minmax(105px, 0.7fr) minmax(0, 1.3fr);
+  grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1.3fr);
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .map-report-facts dt {
   color: var(--text-muted);
+  font-weight: 600;
 }
 
 .map-report-facts dd {
@@ -533,6 +544,20 @@
 
 .priority-actions > .btn-primary {
   width: 100%;
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  background: #172554;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.priority-actions > .btn-primary:hover {
+  background: #1e3a8a;
 }
 
 .secondary-action-row {
@@ -545,9 +570,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-pill);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #172554;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -559,8 +584,8 @@
 }
 
 .btn-sec-action:hover {
-  background: var(--bg-card-hover);
-  color: #ffffff;
+  background: #f1f1ef;
+  border-color: #172554;
 }
 
 .btn-sec-action:disabled,
@@ -570,19 +595,14 @@
   pointer-events: none;
 }
 
-/* Antrean */
-.other-reports-list {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: clamp(12px, 1.4vw, 16px);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-shadow: var(--shadow-card);
-  min-width: 0;
+.update-hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
+/* Antrean */
 .queue-header {
   display: flex;
   align-items: center;
@@ -592,15 +612,18 @@
 }
 
 .queue-title {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  color: var(--text-secondary);
+  color: var(--color-navy);
 }
 
 .queue-count {
-  font-size: 10px;
-  color: var(--color-cyan);
-  font-weight: 600;
+  font-size: 11px;
+  color: #172554;
+  font-weight: 700;
+  background: #f1f1ef;
+  padding: 3px 9px;
+  border-radius: 999px;
 }
 
 .queue-items {
@@ -609,19 +632,32 @@
   gap: 6px;
 }
 
+.report-list-scroll {
+  max-height: 540px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
 .queue-item {
   display: flex;
   align-items: center;
   width: 100%;
   gap: 10px;
-  padding: 9px 10px;
-  border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.03);
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
   color: inherit;
   font-family: inherit;
   text-align: left;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.queue-item .status-dot {
+  align-self: flex-start;
+  margin-top: 5px;
 }
 
 .queue-item.clickable {
@@ -629,12 +665,13 @@
 }
 
 .queue-item:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: #f1f1ef;
+  border-color: #cbd5e1;
 }
 
 .queue-item-active {
-  border-color: rgba(0, 229, 255, 0.4);
-  background: rgba(0, 229, 255, 0.06);
+  border-color: #172554;
+  background: #eff6ff;
 }
 
 .queue-text {
@@ -645,132 +682,21 @@
 }
 
 .queue-item-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #172554;
   overflow-wrap: anywhere;
 }
 
 .queue-item-sub {
-  font-size: 10px;
-  color: var(--text-dim);
+  font-size: 11px;
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 
 .queue-arrow {
-  color: var(--text-dim);
+  color: #64748b;
   font-size: 16px;
-}
-
-/* ---------- Tabel ---------- */
-.monitoringpeta-table-section {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: clamp(14px, 1.6vw, 20px);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-shadow: var(--shadow-card);
-}
-
-.table-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.table-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.table-subtitle {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.table-responsive {
-  overflow-x: auto;
-}
-
-.table-empty-state {
-  padding: 24px 14px !important;
-  text-align: center;
-}
-
-.peteng-data-table {
-  width: 100%;
-  min-width: 720px;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.peteng-data-table th {
-  padding: 10px 12px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  border-bottom: 1px solid var(--border-subtle);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.peteng-data-table td {
-  padding: 12px;
-  font-size: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  color: var(--text-secondary);
-  vertical-align: middle;
-}
-
-.peteng-data-table td:nth-child(2) {
-  max-width: 280px;
-  overflow-wrap: anywhere;
-}
-
-.monitoringpeta-report-row {
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.monitoringpeta-report-row:hover {
-  background: rgba(0, 229, 255, 0.06);
-}
-
-.row-selected {
-  background: rgba(0, 229, 255, 0.06);
-  box-shadow: inset 3px 0 0 var(--color-cyan);
-}
-
-.ticket-id-link {
-  color: var(--color-cyan);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.chip-gangguan {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 12px;
-  background: var(--bg-pill);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.table-cell-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .status-dot {
@@ -782,19 +708,17 @@
   background: var(--text-dim);
 }
 
-.status-dot.tone-green { background: var(--color-green); }
-.status-dot.tone-amber { background: var(--color-amber); }
-.status-dot.tone-cyan { background: var(--color-cyan); }
-.status-dot.tone-muted { background: var(--text-dim); }
+.status-dot.tone-green { background: #10b981; }
+.status-dot.tone-amber { background: #f59e0b; }
+.status-dot.tone-cyan { background: #172554; }
+.status-dot.tone-muted { background: #94a3b8; }
 
-/* ---------- Responsif ---------- */
 @media (max-width: 1050px) {
-  .monitoringpeta-middle-grid {
+  .monitoringpeta-lower-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .leaflet-map-shell {
-    height: clamp(300px, 46vh, 440px);
+  .monitoringpeta-lower-grid .report-list-scroll {
+    max-height: 360px;
   }
 }
 
@@ -803,28 +727,23 @@
     align-items: stretch;
     flex-direction: column;
   }
-
-  .category-filter-select {
+  .category-filter-select,
+  .before-after-grid {
     grid-template-columns: 1fr;
   }
-
   .metric-cards-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
   .metric-subtext {
     display: none;
   }
-
   .leaflet-map-shell {
-    height: 320px;
+    min-height: 320px;
   }
-
   .radar-footer {
     flex-direction: column;
     align-items: flex-start;
   }
-
   .map-report-facts > div {
     grid-template-columns: 1fr;
     gap: 3px;
@@ -834,289 +753,5 @@
 @media (max-width: 420px) {
   .metric-cards-grid {
     grid-template-columns: 1fr;
-  }
-}
-
-/* ---------- Daftar laporan (kolom kanan) ---------- */
-.report-list-scroll {
-  max-height: 340px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.queue-item .status-dot {
-  align-self: flex-start;
-  margin-top: 5px;
-}
-
-/* Overlay saat belum ada marker: peta tetap terlihat di belakangnya */
-.leaflet-map-shell .map-empty-message {
-  background: rgba(8, 14, 27, 0.72);
-}
-
-/* ---------- Form perbarui status ---------- */
-.status-update-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  background: var(--bg-pill);
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: var(--radius-md);
-}
-
-.status-update-current {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.status-update-current strong {
-  color: var(--text-main);
-}
-
-.dark-textarea {
-  width: 100%;
-  resize: vertical;
-  min-height: 70px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-main);
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  font-family: inherit;
-  font-size: 12px;
-  outline: none;
-  box-sizing: border-box;
-}
-
-.dark-textarea:focus,
-.dark-select:focus {
-  border-color: rgba(0, 229, 255, 0.5);
-}
-
-.update-message {
-  margin: 0;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-}
-
-.update-message.update-success {
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.12);
-}
-
-.update-message.update-error {
-  color: #f87171;
-  background: rgba(239, 68, 68, 0.12);
-}
-
-.status-update-form .btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* ---------- Penanda mode demo ---------- */
-.monitoringpeta-source-banner.source-demo {
-  border-color: rgba(245, 158, 11, 0.4);
-  background: rgba(245, 158, 11, 0.08);
-}
-
-.monitoringpeta-source-banner.source-demo strong {
-  color: #fbbf24;
-}
-
-.radar-static-badge.is-demo {
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.1);
-  border-color: rgba(245, 158, 11, 0.4);
-}
-
-/* ==========================================================================
-   Perataan tata letak: peta mengikuti tinggi kolom kanan, tabel rapi
-   ========================================================================== */
-.monitoringpeta-middle-grid {
-  align-items: stretch;
-}
-
-/* Peta mengisi sisa tinggi kartu, sehingga tidak ada ruang kosong di bawahnya */
-.leaflet-map-shell {
-  flex: 1 1 auto;
-  height: auto;
-  min-height: clamp(320px, 52vh, 520px);
-}
-
-.leaflet-map-shell .leaflet-container {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* Kolom kanan lebih ringkas */
-.evidence-thumbnail {
-  max-height: 130px;
-}
-
-.report-list-scroll {
-  max-height: 260px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
-}
-
-.report-list-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.report-list-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.report-list-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
-  border-radius: 999px;
-}
-
-.report-list-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.55);
-}
-
-/* Tabel: kolom tidak menyempit dan baris sejajar */
-.peteng-data-table {
-  min-width: 860px;
-}
-
-.peteng-data-table td {
-  vertical-align: middle;
-}
-
-.peteng-data-table td:nth-child(1) { width: 130px; }
-.peteng-data-table td:nth-child(2) { min-width: 240px; max-width: 320px; }
-.peteng-data-table td:nth-child(3) { width: 150px; }
-.peteng-data-table td:nth-child(4) { width: 170px; }
-.peteng-data-table td:nth-child(5) { min-width: 210px; }
-.peteng-data-table td:nth-child(6) { width: 150px; }
-
-.peteng-data-table td:nth-child(4) .table-cell-status,
-.peteng-data-table td:nth-child(6) {
-  white-space: nowrap;
-}
-
-.table-cell-status {
-  align-items: center;
-}
-
-.peteng-data-table th:nth-child(n) {
-  text-align: left;
-}
-
-@media (max-width: 1050px) {
-  .leaflet-map-shell {
-    flex: none;
-    height: clamp(300px, 46vh, 440px);
-    min-height: 0;
-  }
-}
-
-@media (max-width: 700px) {
-  .leaflet-map-shell {
-    height: 320px;
-  }
-}
-
-/* ---------- Unggah foto bukti penanganan ---------- */
-.file-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 7px 10px;
-  color: var(--text-secondary);
-  background: var(--bg-card);
-  border: 1px dashed var(--border-subtle);
-  border-radius: var(--radius-md);
-  font-family: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.file-input::file-selector-button {
-  margin-right: 10px;
-  padding: 5px 12px;
-  color: var(--color-cyan);
-  background: transparent;
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.file-input:hover {
-  border-color: rgba(0, 229, 255, 0.4);
-}
-
-.update-hint {
-  margin: 0;
-  color: var(--text-dim);
-  font-size: 10px;
-}
-
-.update-photo-preview {
-  width: 100%;
-  max-height: 150px;
-  object-fit: cover;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-}
-
-/* Kolom bukti nonaktif sebelum status "Selesai ditangani" dipilih */
-.status-update-form .dark-select:disabled,
-.status-update-form .dark-textarea:disabled,
-.status-update-form .file-input:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-/* ==========================================================================
-   Tata letak baru: peta memenuhi lebar konten, daftar laporan di bawah peta
-   ========================================================================== */
-.radar-map-card {
-  width: 100%;
-}
-
-/* Peta lebih lega karena tidak lagi berbagi lebar dengan kolom kanan */
-.leaflet-map-shell {
-  min-height: clamp(380px, 58vh, 620px);
-}
-
-.monitoringpeta-lower-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  align-items: start;
-  gap: clamp(12px, 1.6vw, 20px);
-}
-
-.monitoringpeta-lower-grid > * {
-  min-width: 0;
-  height: 100%;
-}
-
-.monitoringpeta-lower-grid .report-list-scroll {
-  max-height: 560px;
-}
-
-@media (max-width: 1050px) {
-  .monitoringpeta-lower-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .monitoringpeta-lower-grid .report-list-scroll {
-    max-height: 360px;
-  }
-}
-
-@media (max-width: 700px) {
-  .leaflet-map-shell {
-    min-height: 320px;
   }
 }

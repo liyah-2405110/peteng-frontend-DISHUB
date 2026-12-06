@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
-import { getDinasProfile } from '../services/authService'
-import { clearAuth, getAuth } from '../utils/authStorage'
+import { getDinasProfile, logoutDinas } from '../services/authService'
+import { getAuth } from '../utils/authStorage'
 import '../css/Pengaturan.css'
 
 const TABS = [
@@ -15,9 +15,9 @@ const TABS = [
 // teks ini harus diperbarui manual.
 const HOW_IT_WORKS = [
   { title: 'Laporan masuk', text: 'Warga mengirim laporan penerangan jalan beserta foto dan lokasinya.' },
-  { title: 'Dicek AI', text: 'Laporan divalidasi otomatis sebelum bisa ditangani petugas.' },
+  { title: 'Dicek AI', text: 'Laporan awal warga divalidasi otomatis oleh AI sebelum ditangani petugas.' },
   { title: 'Ditangani petugas', text: 'Petugas Dishub memulai penanganan, lalu mengunggah foto bukti perbaikan.' },
-  { title: 'Terbukti selesai', text: 'Bukti dicek otomatis. Laporan dinyatakan selesai bila bukti lolos.' },
+  { title: 'Selesai ditangani', text: 'Setelah bukti perbaikan tersimpan, status menjadi Selesai ditangani dan notifikasi dikirim ke warga.' },
 ]
 
 const FEATURES = [
@@ -40,17 +40,16 @@ const GUIDE = [
       { term: 'Pilih laporan.', text: 'Buka Publikasi Progres atau Monitoring Peta, lalu klik laporan yang ingin ditangani.' },
       { term: 'Mulai penanganan.', text: 'Untuk laporan berstatus Perlu penanganan, tekan Mulai penanganan.' },
       { term: 'Unggah bukti.', text: 'Setelah perbaikan selesai, isi catatan perbaikan, pilih kondisi penerangan, dan unggah foto bukti.' },
-      { term: 'Tunggu validasi.', text: 'Bukti dicek otomatis. Status Selesai ditangani mengikuti hasil pengecekan, bukan ditandai manual.' },
+      { term: 'Status selesai otomatis.', text: 'Setelah foto bukti perbaikan berhasil disimpan, status laporan otomatis berubah menjadi Selesai ditangani.' },
     ],
   },
   {
     id: 'status',
     title: 'Arti status laporan',
     items: [
-      { term: 'Perlu penanganan', text: 'Laporan sudah tervalidasi dan belum dikerjakan.' },
+      { term: 'Perlu penanganan', text: 'Laporan sudah tervalidasi AI dan belum dikerjakan.' },
       { term: 'Dalam penanganan', text: 'Petugas sudah memulai perbaikan.' },
-      { term: 'Menunggu validasi AI', text: 'Bukti perbaikan sudah diunggah dan sedang dicek.' },
-      { term: 'Selesai ditangani', text: 'Bukti perbaikan lolos pengecekan.' },
+      { term: 'Selesai ditangani', text: 'Foto bukti perbaikan telah disimpan dan penanganan dinyatakan selesai.' },
     ],
   },
   {
@@ -168,8 +167,8 @@ function Pengaturan() {
     }
   }
 
-  const handleLogout = () => {
-    clearAuth()
+  const handleLogout = async () => {
+    await logoutDinas()
     navigate('/login', { replace: true })
   }
 
@@ -281,7 +280,7 @@ function Pengaturan() {
               <h2 className="card-title">Yang perlu diketahui</h2>
               <ul className="note-list">
                 <li>Peta menunjukkan lokasi laporan warga, bukan hasil pengukuran sensor penerangan.</li>
-                <li>Status Selesai ditangani ditentukan oleh pengecekan otomatis atas foto bukti, bukan ditandai manual oleh petugas.</li>
+                <li>Validasi AI dijalankan untuk laporan awal warga; bukti perbaikan petugas Dishub langsung tersimpan dan memperbarui status menjadi Selesai ditangani.</li>
               </ul>
             </section>
           </div>

@@ -113,12 +113,12 @@
 }
 
 .photo-lightbox-close:hover {
-  color: #04121f;
-  background: var(--color-cyan, #00e5ff);
-  border-color: var(--color-cyan, #00e5ff);
+  color: #ffffff;
+  background: #172554;
+  border-color: #ffffff;
 }
 
 .photo-lightbox-close:focus-visible {
-  outline: 2px solid var(--color-cyan, #00e5ff);
+  outline: 2px solid #ffffff;
   outline-offset: 2px;
 }

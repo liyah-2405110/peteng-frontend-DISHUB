@@ -1,4 +1,5 @@
 import { getToken, clearAuth } from '../utils/authStorage'
+import { supabase } from './supabaseClient'
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 
@@ -26,6 +27,9 @@ export async function authFetch(path, options = {}) {
 
   if (res.status === 401) {
     clearAuth()
+    if (supabase) {
+      supabase.auth.signOut().catch(() => { })
+    }
     if (window.location.pathname !== '/login') {
       window.location.href = '/login'
     }
@@ -33,4 +37,4 @@ export async function authFetch(path, options = {}) {
   }
 
   return res
-}
+}

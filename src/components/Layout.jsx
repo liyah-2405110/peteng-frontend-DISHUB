@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoPeteng from '../assets/logo-peteng.png'
-import { getAuth, clearAuth } from '../utils/authStorage'
+import { getAuth } from '../utils/authStorage'
+import { logoutDinas } from '../services/authService'
 import '../css/Layout.css'
 
 function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID tiket...' }) {
@@ -32,8 +33,8 @@ function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID 
     return () => clearInterval(timer)
   }, [])
 
-  const handleLogout = () => {
-    clearAuth()
+  const handleLogout = async () => {
+    await logoutDinas()
     navigate('/login', { replace: true })
   }
 
@@ -128,7 +129,7 @@ function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID 
         {/* Center: Live WIB Clock & Quick Search */}
         <div className="topbar-center">
           <div className="clock-widget" title="Waktu Indonesia Barat (GMT+7)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
             </svg>
@@ -141,7 +142,7 @@ function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID 
           {/* Kolom cari hanya tampil di halaman yang menyediakan onSearch */}
           {onSearch && (
           <form onSubmit={handleSearchSubmit} className="topbar-search-form">
-            <svg className="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
@@ -158,6 +159,9 @@ function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID 
 
         {/* Right: Officer Profile Badge */}
         <div className="topbar-user">
+          <Link to="/" className="btn-topbar-landing" title="Kembali ke halaman utama PETENG-DISHUB">
+            Beranda
+          </Link>
           <div className="officer-profile" onClick={() => navigate('/pengaturan')}>
             <div className="officer-meta">
               <span className="officer-name">{displayName}</span>

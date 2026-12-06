@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import logoPeteng from '../assets/logo-peteng.png'
 import { loginDinas } from '../services/authService'
 import { saveAuth } from '../utils/authStorage'
@@ -39,7 +39,7 @@ function Login() {
       setError(
         err.message.includes('Tidak dapat terhubung')
           ? 'Tidak dapat terhubung ke server. Periksa koneksi Anda.'
-          : 'Login gagal. Periksa kembali email dan password Anda.',
+          : err.message || 'Login gagal. Periksa kembali email dan password Anda.',
       )
       // Jika kegagalan karena backend belum berjalan, berikan opsi masuk mode evaluasi
       if (err.message.includes('Tidak dapat terhubung')) {
@@ -93,6 +93,7 @@ function Login() {
         />
 
         <h1>SELAMAT DATANG</h1>
+        <p className="login-subtitle">Masuk ke Portal Operasional PETENG-DISHUB</p>
 
         <form onSubmit={handleLogin} className="login-form">
           <input
@@ -136,6 +137,10 @@ function Login() {
             {loading ? 'Memproses...' : 'Login'}
           </button>
         </form>
+
+        <Link to="/" className="login-back-link">
+          &larr; Kembali ke Halaman Utama
+        </Link>
       </div>
     </div>
   )

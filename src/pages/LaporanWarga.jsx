@@ -7,6 +7,8 @@ import {
   getDetailLaporanDinas,
   getProfilPelaporDinas,
   retryValidasiAI,
+  mulaiPenangananLaporan,
+  simpanBuktiPenanganan,
 } from '../services/laporanService'
 import '../css/LaporanWarga.css'
 
@@ -51,6 +53,14 @@ const LIGHTING_LABELS = {
   terang: 'Terang',
   belum_diketahui: 'Belum diketahui',
 }
+const KONDISI_OPTIONS = [
+  { value: 'baik', label: 'Baik / lampu menyala terang' },
+  { value: 'redup', label: 'Redup' },
+  { value: 'gelap', label: 'Gelap / lampu belum menyala' },
+  { value: 'belum_diketahui', label: 'Belum diketahui' },
+]
+const BUKTI_ACCEPT = ['image/jpeg', 'image/png', 'image/webp']
+const BUKTI_MAX_SIZE = 8 * 1024 * 1024
 const AI_PHOTO_STATUS_LABELS = {
   layak_dinilai: 'Layak dinilai',
   tidak_layak_dinilai: 'Tidak layak dinilai',
@@ -126,23 +136,21 @@ function aiLightingLabel(value) {
   return LIGHTING_LABELS[String(value).toLowerCase()] || value
 }
 
-// Aksi yang tersedia di halaman ini hanya navigasi ke Publikasi Progres.
-// Form penanganan tidak ditampilkan di Laporan Warga.
-function getHandlingAction(report, published) {
-  if (!report) return null
-  if (report.status === 'diterima') {
-    return { label: 'Mulai Penanganan', tone: 'primary' }
-  }
-  if (report.status === 'diproses') {
-    return { label: 'Lanjutkan Penanganan', tone: 'primary' }
-  }
+// Mode penanganan yang sudah tersimpan di backend.
+// '' berarti laporan belum masuk proses penanganan.
+function getHandlingMode(report) {
+  if (!report) return ''
   if (report.status === 'selesai' || report.status_penanganan === 'selesai_ditangani') {
-    return {
-      label: published ? 'Lihat Publikasi' : 'Publikasikan Perbaikan',
-      tone: published ? 'secondary' : 'primary',
-    }
+    return 'selesai_ditangani'
   }
-  return null
+  if (
+    report.status === 'diproses'
+    || report.status_penanganan === 'dalam_penanganan'
+    || report.status_penanganan === 'menunggu_verifikasi'
+  ) {
+    return 'dalam_penanganan'
+  }
+  return ''
 }
 
 function LaporanWarga() {
@@ -169,6 +177,17 @@ function LaporanWarga() {
   const [dateOrder, setDateOrder] = useState('newest')
   const [notification, setNotification] = useState(null)
   const [actionLoading, setActionLoading] = useState(false)
+
+  // State form penanganan sengaja dipisah dari data detail agar polling 5 detik
+  // tidak menghapus isian yang sedang diketik petugas.
+  const [handlingChoice, setHandlingChoice] = useState('')
+  const [handlingCatatan, setHandlingCatatan] = useState('')
+  const [handlingKondisi, setHandlingKondisi] = useState('baik')
+  const [handlingFoto, setHandlingFoto] = useState(null)
+  const [handlingFotoPreview, setHandlingFotoPreview] = useState('')
+  const [handlingError, setHandlingError] = useState('')
+  const [savingHandling, setSavingHandling] = useState(false)
+  const [savedHandling, setSavedHandling] = useState(null)
 
   const showToast = useCallback((message, type = 'success') => {
     setNotification({ message, type })
@@ -211,6 +230,13 @@ function LaporanWarga() {
     setDetail(null)
     setDetailError('')
     setShowPelapor(true)
+    setHandlingChoice('')
+    setHandlingCatatan('')
+    setHandlingKondisi('baik')
+    setHandlingFoto(null)
+    setHandlingFotoPreview('')
+    setHandlingError('')
+    setSavedHandling(null)
     loadDetail(id)
   }, [loadDetail])
 
@@ -220,6 +246,13 @@ function LaporanWarga() {
     setDetail(null)
     setDetailError('')
     setDetailLoading(false)
+    setHandlingChoice('')
+    setHandlingCatatan('')
+    setHandlingKondisi('baik')
+    setHandlingFoto(null)
+    setHandlingFotoPreview('')
+    setHandlingError('')
+    setSavedHandling(null)
   }, [])
 
   const loadPelaporModal = useCallback(async (idWarga) => {
@@ -318,6 +351,10 @@ function LaporanWarga() {
     }
   }, [detailId, pelaporModal, closeDetail, closePelaporModal])
 
+  useEffect(() => () => {
+    if (handlingFotoPreview) URL.revokeObjectURL(handlingFotoPreview)
+  }, [handlingFotoPreview])
+
   const counts = useMemo(() => ({
     semua: reports.length,
     ai: reports.filter((item) => ['diajukan', 'diproses_ai'].includes(item.status)).length,
@@ -373,7 +410,46 @@ function LaporanWarga() {
   const progress = detail?.progres || []
   const ai = detail?.hasil_validasi_ai || reportDetail?.hasil_validasi_ai || null
   const published = Boolean(reportDetail?.id_artikel || modalReport?.sudah_dipublikasikan || modalReport?.id_artikel)
-  const handlingAction = getHandlingAction(reportDetail, published)
+  const handlingMode = getHandlingMode(reportDetail)
+  const selectedHandling = handlingChoice || handlingMode
+  const handlingSavedSelesai = Boolean(
+    savedHandling
+    && savedHandling.id === reportDetail?.id_laporan
+    && savedHandling.mode === 'selesai_ditangani',
+  )
+  const handlingSavedDalam = Boolean(
+    savedHandling
+    && savedHandling.id === reportDetail?.id_laporan
+    && savedHandling.mode === 'dalam_penanganan',
+  )
+
+  let handlingBlockedReason = ''
+  if (reportDetail) {
+    if (published) {
+      handlingBlockedReason = 'Laporan sudah dipublikasikan sehingga status penanganan tidak dapat diubah lagi.'
+    } else if (reportDetail.status === 'diajukan') {
+      handlingBlockedReason = 'Laporan masih menunggu validasi AI. Status penanganan bisa diubah setelah laporan tervalidasi.'
+    } else if (reportDetail.status === 'diproses_ai') {
+      handlingBlockedReason = 'AI sedang memvalidasi laporan. Tunggu hasil validasi sebelum memulai penanganan.'
+    } else if (reportDetail.status === 'ditolak') {
+      handlingBlockedReason = 'Laporan dinyatakan tidak valid oleh AI sehingga tidak dapat ditangani.'
+    } else if (reportDetail.status === 'gagal_validasi') {
+      handlingBlockedReason = 'Validasi AI gagal. Coba ulang validasi terlebih dahulu.'
+    } else if (!['diterima', 'diproses', 'selesai'].includes(reportDetail.status)) {
+      handlingBlockedReason = 'Status laporan ini belum dapat ditangani.'
+    }
+  }
+
+  const handlingFinishReady = selectedHandling === 'selesai_ditangani'
+    && handlingMode === 'dalam_penanganan'
+    && Boolean(handlingFoto)
+    && handlingCatatan.trim().length >= 3
+    && Boolean(handlingKondisi)
+  const handlingCanSave = !savingHandling
+    && Boolean(selectedHandling)
+    && (selectedHandling === 'selesai_ditangani'
+      ? handlingFinishReady
+      : handlingMode !== 'dalam_penanganan')
   const canRetry = reportDetail?.status === 'gagal_validasi'
   const evidenceSource = reportDetail?.foto_bukti_url
     || reportDetail?.foto_bukti
@@ -386,6 +462,107 @@ function LaporanWarga() {
     navigate(`/publikasi-progres?laporan=${encodeURIComponent(reportDetail.id_laporan)}`)
   }
 
+  const resetHandlingForm = () => {
+    setHandlingChoice('')
+    setHandlingCatatan('')
+    setHandlingKondisi('baik')
+    setHandlingFoto(null)
+    setHandlingFotoPreview('')
+  }
+
+  const handleHandlingFile = (event) => {
+    const file = event.target.files?.[0] || null
+    setHandlingError('')
+    setHandlingFoto(null)
+    setHandlingFotoPreview('')
+    if (!file) return
+    if (!BUKTI_ACCEPT.includes(file.type)) {
+      setHandlingError('Pilih foto JPEG, PNG, atau WebP.')
+      event.target.value = ''
+      return
+    }
+    if (file.size > BUKTI_MAX_SIZE) {
+      setHandlingError('Ukuran foto maksimal 8 MB.')
+      event.target.value = ''
+      return
+    }
+    setHandlingFoto(file)
+    setHandlingFotoPreview(URL.createObjectURL(file))
+  }
+
+  const handleSaveHandling = async () => {
+    if (!reportDetail || savingHandling) return
+    if (handlingBlockedReason) {
+      setHandlingError(handlingBlockedReason)
+      return
+    }
+
+    const id = reportDetail.id_laporan
+    setHandlingError('')
+
+    if (selectedHandling === 'dalam_penanganan') {
+      if (handlingMode === 'dalam_penanganan') return
+      setSavingHandling(true)
+      setSavedHandling(null)
+      try {
+        await mulaiPenangananLaporan(id)
+        await refreshReports()
+        await loadDetail(id)
+        resetHandlingForm()
+        setSavedHandling({ id, mode: 'dalam_penanganan' })
+        showToast('Status "Dalam penanganan" tersimpan. Warga pelapor akan melihat status ini di aplikasi.')
+      } catch (error) {
+        setHandlingError(error?.message || 'Gagal menyimpan status penanganan.')
+      } finally {
+        setSavingHandling(false)
+      }
+      return
+    }
+
+    if (selectedHandling === 'selesai_ditangani') {
+      if (handlingMode !== 'dalam_penanganan') {
+        setHandlingError('Simpan status "Dalam penanganan" terlebih dahulu sebelum menandai laporan selesai ditangani.')
+        return
+      }
+      if (!handlingFoto) {
+        setHandlingError('Foto jalan yang sudah dipasangi lampu wajib diunggah.')
+        return
+      }
+      if (handlingCatatan.trim().length < 3) {
+        setHandlingError('Catatan penanganan minimal 3 karakter.')
+        return
+      }
+      if (!handlingKondisi) {
+        setHandlingError('Pilih kondisi penerangan setelah perbaikan.')
+        return
+      }
+
+      setSavingHandling(true)
+      setSavedHandling(null)
+      try {
+        const response = await simpanBuktiPenanganan(id, {
+          catatanPenanganan: handlingCatatan.trim(),
+          kondisiPenerangan: handlingKondisi,
+          fotoBukti: handlingFoto,
+        })
+        const hasil = response?.data
+        if (hasil && hasil.selesai === false) {
+          setHandlingError(hasil.pesan || response?.message || 'Bukti perbaikan gagal disimpan.')
+          return
+        }
+        await refreshReports()
+        await loadDetail(id)
+        resetHandlingForm()
+        setSavedHandling({ id, mode: 'selesai_ditangani' })
+        showToast(hasil?.pesan || response?.message || 'Bukti perbaikan tersimpan. Status laporan menjadi "Selesai ditangani".')
+      } catch (error) {
+        setHandlingError(error?.message || 'Gagal menyimpan bukti penanganan.')
+      } finally {
+        setSavingHandling(false)
+      }
+    }
+  }
+
   return (
     <Layout>
       <main className="laporan-warga-page">
@@ -393,7 +570,7 @@ function LaporanWarga() {
           <div className="header-title-block">
             <span className="section-eyebrow">PENGELOLAAN PENGADUAN</span>
             <h1 className="header-main-title">Laporan Warga</h1>
-            <p className="header-desc">Daftar laporan warga dari backend. Buka detail untuk melihat foto, hasil validasi AI, status, dan riwayat progres. Penanganan dilakukan di halaman Publikasi Progres.</p>
+            <p className="header-desc">Daftar laporan warga dari backend. Buka detail untuk melihat foto, hasil validasi AI, mengubah status penanganan, mengunggah bukti perbaikan, dan melihat riwayat progres.</p>
           </div>
           <div className="header-stats-row">
             <div className="stat-box"><span className="stat-label">TOTAL LAPORAN</span><strong className="stat-number">{loading ? '…' : loadError ? '—' : counts.semua}</strong></div>
@@ -580,9 +757,144 @@ function LaporanWarga() {
                     )}
                   </section>
 
-                  <section className="validation-panel">
+                  <section className="validation-panel lw-handling-panel">
                     <h3>Status penanganan</h3>
-                    <div className="handling-status"><span>Status penanganan</span><strong>{HANDLING_LABELS[reportDetail.status_penanganan] || 'Belum tersedia'}</strong></div>
+                    <div className="handling-status">
+                      <span>Status saat ini</span>
+                      <strong>
+                        {HANDLING_LABELS[reportDetail.status_penanganan]
+                          || (handlingMode === 'dalam_penanganan' ? 'Dalam penanganan' : handlingMode === 'selesai_ditangani' ? 'Selesai ditangani' : 'Belum dimulai')}
+                      </strong>
+                    </div>
+
+                    {handlingMode === 'selesai_ditangani' || handlingSavedSelesai ? (
+                      <div className="lw-handling-done">
+                        <strong>Perbaikan selesai ditangani</strong>
+                        <p>
+                          Status dan foto bukti sudah dikirim ke aplikasi warga. Lanjutkan ke Publikasi Progres untuk
+                          menerbitkan artikel perbaikan.
+                        </p>
+                        <button type="button" className="btn-primary" onClick={openProgressPage}>
+                          {published ? 'Lihat Publikasi' : 'Lanjut ke Publikasi Progres'}
+                        </button>
+                      </div>
+                    ) : handlingBlockedReason ? (
+                      <p className="lw-handling-blocked" role="status">{handlingBlockedReason}</p>
+                    ) : (
+                      <div className="lw-handling-form">
+                        <label htmlFor="lw-handling-select">Ubah status penanganan</label>
+                        <select
+                          id="lw-handling-select"
+                          value={selectedHandling}
+                          onChange={(event) => {
+                            setHandlingChoice(event.target.value)
+                            setHandlingError('')
+                          }}
+                          disabled={savingHandling}
+                        >
+                          <option value="" disabled>Pilih status penanganan</option>
+                          <option value="dalam_penanganan">Dalam penanganan</option>
+                          <option value="selesai_ditangani">Selesai ditangani</option>
+                        </select>
+
+                        {selectedHandling === 'dalam_penanganan' && handlingMode !== 'dalam_penanganan' && (
+                          <p className="lw-handling-hint">
+                            Simpan pilihan ini untuk memulai penanganan. Warga pelapor akan melihat status
+                            <strong> Dalam Penanganan</strong> di aplikasi.
+                          </p>
+                        )}
+
+                        {selectedHandling === 'selesai_ditangani' && handlingMode !== 'dalam_penanganan' && (
+                          <p className="lw-handling-hint lw-handling-hint-warn">
+                            Simpan status <strong>Dalam penanganan</strong> terlebih dahulu sebelum menandai laporan
+                            selesai ditangani.
+                          </p>
+                        )}
+
+                        {selectedHandling === 'selesai_ditangani' && handlingMode === 'dalam_penanganan' && (
+                          <div className="lw-handling-evidence">
+                            <label htmlFor="lw-handling-foto">
+                              Foto jalan yang sudah dipasangi lampu <span className="lw-required">*</span>
+                            </label>
+                            <input
+                              id="lw-handling-foto"
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={handleHandlingFile}
+                              disabled={savingHandling}
+                            />
+                            <small>JPEG/PNG/WebP, maksimal 8 MB. Foto ini tampil di status pelaporan warga.</small>
+                            {handlingFotoPreview && (
+                              <div className="lw-handling-preview">
+                                <img src={handlingFotoPreview} alt="Pratinjau foto bukti perbaikan" />
+                              </div>
+                            )}
+
+                            <label htmlFor="lw-handling-catatan">
+                              Catatan penanganan <span className="lw-required">*</span>
+                            </label>
+                            <textarea
+                              id="lw-handling-catatan"
+                              rows="3"
+                              maxLength={1000}
+                              value={handlingCatatan}
+                              onChange={(event) => {
+                                setHandlingCatatan(event.target.value)
+                                setHandlingError('')
+                              }}
+                              placeholder="Contoh: Lampu PJU diganti dan dinyalakan. Jalan sudah terang kembali."
+                              disabled={savingHandling}
+                            />
+
+                            <label htmlFor="lw-handling-kondisi">
+                              Kondisi penerangan setelah perbaikan <span className="lw-required">*</span>
+                            </label>
+                            <select
+                              id="lw-handling-kondisi"
+                              value={handlingKondisi}
+                              onChange={(event) => {
+                                setHandlingKondisi(event.target.value)
+                                setHandlingError('')
+                              }}
+                              disabled={savingHandling}
+                            >
+                              {KONDISI_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>{option.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        {selectedHandling === 'selesai_ditangani' && handlingMode === 'dalam_penanganan' && !handlingFinishReady && (
+                          <p className="lw-handling-hint">
+                            Lengkapi foto bukti, catatan penanganan, dan kondisi penerangan agar tombol simpan aktif.
+                          </p>
+                        )}
+
+                        {handlingError && <p className="lw-handling-error" role="alert">{handlingError}</p>}
+
+                        {selectedHandling && (
+                          <div className="lw-handling-actions">
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={handleSaveHandling}
+                              disabled={!handlingCanSave}
+                            >
+                              {savingHandling ? 'Menyimpan…' : 'Simpan perubahan'}
+                            </button>
+                          </div>
+                        )}
+
+                        {handlingSavedDalam && selectedHandling === 'dalam_penanganan' && (
+                          <p className="lw-handling-saved" role="status">
+                            Status <strong>Dalam penanganan</strong> tersimpan. Pilih <strong>Selesai ditangani</strong>
+                            {' '}setelah perbaikan selesai untuk mengunggah foto bukti.
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     {reportDetail.catatan_penanganan && <div className="handling-note-view"><strong>Catatan penanganan</strong><p>{reportDetail.catatan_penanganan}</p></div>}
                     {progress.length > 0 ? (
                       <div className="report-progress-history">
@@ -599,22 +911,17 @@ function LaporanWarga() {
                   </section>
 
                   <footer className="lw-modal-actions">
-                    {handlingAction ? (
-                      <button type="button" className={handlingAction.tone === 'primary' ? 'btn-primary' : 'btn-sec-action'} onClick={openProgressPage}>
-                        {handlingAction.label}
+                    {(handlingMode === 'selesai_ditangani' || handlingSavedSelesai) && (
+                      <button type="button" className="btn-primary" onClick={openProgressPage}>
+                        {published ? 'Lihat Publikasi' : 'Lanjut ke Publikasi Progres'}
                       </button>
-                    ) : (
-                      <p className="lw-action-note">
-                        {reportDetail.status === 'ditolak'
-                          ? 'Laporan dinyatakan tidak valid oleh AI sehingga tidak dapat ditangani.'
-                          : reportDetail.status === 'gagal_validasi'
-                            ? 'Validasi AI belum berhasil. Coba ulang validasi terlebih dahulu.'
-                            : 'Tindakan penanganan belum tersedia untuk status laporan ini.'}
-                      </p>
+                    )}
+                    {handlingBlockedReason && !published && (
+                      <p className="lw-action-note">{handlingBlockedReason}</p>
                     )}
                     <button type="button" className="btn-sec-action" onClick={closeDetail}>Tutup</button>
                   </footer>
-                  <p className="lw-action-note">Form penanganan, unggah bukti, dan publikasi artikel dilakukan di halaman Publikasi Progres.</p>
+                  <p className="lw-action-note">Status penanganan dan foto bukti disimpan langsung ke backend serta tampil di aplikasi warga.</p>
                 </div>
               ) : null}
             </div>

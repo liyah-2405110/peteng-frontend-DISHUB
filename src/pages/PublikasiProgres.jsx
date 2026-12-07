@@ -135,14 +135,19 @@ function buildJudul(report) {
 }
 
 function buildIsi(report) {
-  const parts = []
-  if (report?.catatan_penanganan) parts.push(report.catatan_penanganan.trim())
-  if (report?.deskripsi) parts.push(`Laporan warga: ${report.deskripsi.trim()}`)
-  parts.push(
-    'Penerangan jalan sudah diperbaiki oleh Dishub Indramayu. ' +
-      'Foto sebelum dan sesudah perbaikan dilampirkan pada artikel ini.',
-  )
-  return parts.join('\n\n')
+  const lokasi = (report?.keterangan_lokasi || '').trim() || 'lokasi yang dilaporkan'
+  const deskripsi = (report?.deskripsi || '').trim()
+  const catatan = (report?.catatan_penanganan || '').trim()
+  const lines = [
+    deskripsi
+      ? `Kronologi: Warga melaporkan ${deskripsi}`
+      : `Kronologi: Warga melaporkan gangguan penerangan jalan di ${lokasi}.`,
+    `Lokasi: ${lokasi}`,
+  ]
+  if (catatan) lines.push(`Tindakan awal Dishub: ${catatan}`)
+  lines.push('Kondisi setelah perbaikan: ')
+  lines.push('Dampak bagi warga: ')
+  return lines.join('\n\n').slice(0, 5000)
 }
 
 // Backend mewajibkan isi minimal 20 karakter. Untuk artikel eksternal,
@@ -178,6 +183,7 @@ function ProgresPerbaikanSection({ onPublished }) {
   const laporanParam = searchParams.get('laporan') || ''
   const initialLaporanParam = useRef(laporanParam)
   const detailRequestRef = useRef(0)
+  const prefilledIdRef = useRef('')
 
   const [reports, setReports] = useState([])
   const [reportsLoading, setReportsLoading] = useState(true)
@@ -201,6 +207,7 @@ function ProgresPerbaikanSection({ onPublished }) {
 
   const [judul, setJudul] = useState('')
   const [isi, setIsi] = useState('')
+  const [isiTouched, setIsiTouched] = useState(false)
 
   const refreshReports = useCallback(async () => {
     const data = await getLaporanDinasBackend()
@@ -226,8 +233,14 @@ function ProgresPerbaikanSection({ onPublished }) {
       setDetail(data)
       const laporan = data?.laporan
       if (laporan) {
-        setJudul(buildJudul(laporan))
-        setIsi(buildIsi(laporan))
+        // Hanya isi draf saat laporan berganti, supaya isian petugas tidak
+        // terhapus ketika detail di-refresh setelah aksi simpan/terbit.
+        if (prefilledIdRef.current !== laporan.id_laporan) {
+          prefilledIdRef.current = laporan.id_laporan
+          setJudul(buildJudul(laporan))
+          setIsi(buildIsi(laporan))
+          setIsiTouched(false)
+        }
         setFormError('')
       }
     } catch (error) {
@@ -282,7 +295,15 @@ function ProgresPerbaikanSection({ onPublished }) {
   const isPerluBukti = finished && !hasEvidence(report)
 
   const judulValid = judul.trim().length >= 5 && judul.trim().length <= 150
-  const isiValid = isi.trim().length >= 20 && isi.trim().length <= 5000
+  const deskripsiLaporan = (report?.deskripsi || '').trim()
+  const isiDraft = useMemo(() => buildIsi(report), [report])
+  const minIsi = useMemo(() => {
+    if (!report) return 150
+    // Artikel wajib lebih lengkap dari deskripsi laporan dan dari draf awal.
+    return Math.min(5000, Math.max(150, deskripsiLaporan.length + 80, isiDraft.trim().length + 40))
+  }, [report, deskripsiLaporan, isiDraft])
+  const isiLength = isi.trim().length
+  const isiValid = isiLength >= minIsi && isiLength <= 5000 && isiTouched
 
   useEffect(() => () => {
     if (fotoPreview.startsWith('blob:')) URL.revokeObjectURL(fotoPreview)
@@ -292,6 +313,7 @@ function ProgresPerbaikanSection({ onPublished }) {
     const id = event.target.value
     setSelectedId(id)
     setDetail(null)
+    prefilledIdRef.current = ''
     setDetailError('')
     setNotice('')
     setFormError('')
@@ -308,6 +330,12 @@ function ProgresPerbaikanSection({ onPublished }) {
     node.scrollIntoView({ behavior: 'smooth', block: 'start' })
     const field = node.querySelector('textarea')
     if (field) field.focus({ preventScroll: true })
+  }
+
+  const handleResetIsiDraft = () => {
+    setIsi(buildIsi(report))
+    setIsiTouched(false)
+    setFormError('')
   }
 
   const finishAction = async (id, message) => {
@@ -609,6 +637,13 @@ function ProgresPerbaikanSection({ onPublished }) {
                     <form className="pp-form pp-update" onSubmit={handlePublish}>
                       <h3>Terbitkan artikel perbaikan</h3>
                       <p className="pp-note">Artikel dapat diterbitkan setelah laporan selesai ditangani dan memiliki foto bukti perbaikan.</p>
+
+                      <div className="pp-isi-reference">
+                        <span>Deskripsi laporan (referensi)</span>
+                        <p>{deskripsiLaporan || 'Deskripsi laporan tidak tersedia.'}</p>
+                        <small>{deskripsiLaporan.length} karakter</small>
+                      </div>
+
                       <label htmlFor="pp-publish-judul">Judul artikel</label>
                       <input
                         id="pp-publish-judul"
@@ -618,19 +653,51 @@ function ProgresPerbaikanSection({ onPublished }) {
                         maxLength={150}
                         required
                       />
-                      <label htmlFor="pp-publish-isi">Keterangan lengkap</label>
+
+                      <div className="pp-isi-label-row">
+                        <label htmlFor="pp-publish-isi">Isi artikel lengkap</label>
+                        <button
+                          type="button"
+                          className="pp-btn"
+                          onClick={handleResetIsiDraft}
+                          disabled={actionLoading === 'publish'}
+                        >
+                          Isi ulang draf
+                        </button>
+                      </div>
                       <textarea
                         id="pp-publish-isi"
                         className="pp-input"
-                        rows="6"
+                        rows="10"
                         value={isi}
-                        onChange={(event) => setIsi(event.target.value)}
+                        onChange={(event) => {
+                          setIsi(event.target.value)
+                          setIsiTouched(true)
+                        }}
                         maxLength={5000}
                         required
+                        aria-describedby="pp-isi-help"
                       />
-                      <small>Minimal 20 karakter. Foto sebelum dan sesudah otomatis diambil dari laporan.</small>
+                      <div className="pp-isi-meta">
+                        <small id="pp-isi-help">
+                          Tulis lebih lengkap dari deskripsi laporan: kronologi, kondisi sebelum perbaikan, tindakan
+                          Dishub, hasil setelah perbaikan, dan dampak bagi warga.
+                        </small>
+                        <span className={isiLength < minIsi ? 'pp-count pp-count-warn' : 'pp-count'}>
+                          {isiLength} / {minIsi} karakter
+                        </span>
+                      </div>
                       {!judulValid && <small className="pp-note-error">Judul minimal 5 karakter.</small>}
-                      {!isiValid && <small className="pp-note-error">Keterangan minimal 20 karakter.</small>}
+                      {!isiTouched && (
+                        <small className="pp-note">
+                          Draf awal terisi dari data laporan. Perluas dan lengkapi sebelum menerbitkan artikel.
+                        </small>
+                      )}
+                      {isiTouched && isiLength < minIsi && (
+                        <small className="pp-note-error">
+                          Isi artikel minimal {minIsi} karakter dan harus lebih lengkap dari deskripsi laporan.
+                        </small>
+                      )}
                       <button type="submit" className="pp-btn pp-btn-primary" disabled={!canPublish || !judulValid || !isiValid || actionLoading === 'publish'}>
                         {actionLoading === 'publish' ? 'Menerbitkan…' : 'Terbitkan artikel perbaikan'}
                       </button>

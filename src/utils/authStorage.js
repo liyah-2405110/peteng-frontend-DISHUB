@@ -19,4 +19,5 @@ export function getToken() {
 
 export function clearAuth() {
   localStorage.removeItem(KEY)
+  window.dispatchEvent(new Event('peteng:auth-updated'))
 }

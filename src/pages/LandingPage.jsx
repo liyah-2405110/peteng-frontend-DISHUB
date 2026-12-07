@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import logoPeteng from '../assets/logo-peteng.png'
 import SmartphonePrototype from '../components/SmartphonePrototype'
+import { getAuth } from '../utils/authStorage'
 import '../css/LandingPage.css'
 
 const PJU_ISSUES = [
@@ -53,6 +54,17 @@ const WORKFLOW_STEPS = [
 
 function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(getAuth()))
+
+  useEffect(() => {
+    const syncAuth = () => setIsLoggedIn(Boolean(getAuth()))
+    window.addEventListener('peteng:auth-updated', syncAuth)
+    window.addEventListener('storage', syncAuth)
+    return () => {
+      window.removeEventListener('peteng:auth-updated', syncAuth)
+      window.removeEventListener('storage', syncAuth)
+    }
+  }, [])
 
   const closeMenu = () => setMenuOpen(false)
 
@@ -91,9 +103,15 @@ function LandingPage() {
             <a href="#alur" className="lp-nav-link" onClick={closeMenu}>
               Alur Penggunaan
             </a>
-            <Link to="/login" className="lp-btn-login" onClick={closeMenu}>
-              Login
-            </Link>
+            {isLoggedIn ? (
+              <Link to="/dashboard" className="lp-btn-login" onClick={closeMenu}>
+                Dashboard
+              </Link>
+            ) : (
+              <Link to="/login" className="lp-btn-login" onClick={closeMenu}>
+                Login
+              </Link>
+            )}
           </nav>
         </div>
       </header>

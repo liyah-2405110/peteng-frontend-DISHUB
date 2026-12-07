@@ -108,10 +108,13 @@
   padding: 9px 20px;
   background-color: #ffffff;
   color: #172554;
+  border: none;
   border-radius: 10px;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
+  cursor: pointer;
   transition: background-color 0.18s ease, transform 0.12s ease;
 }
 

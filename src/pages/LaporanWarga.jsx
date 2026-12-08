@@ -10,6 +10,11 @@ import {
   mulaiPenangananLaporan,
   simpanBuktiPenanganan,
 } from '../services/laporanService'
+import {
+  exportLaporanCSV,
+  exportLaporanExcel,
+  exportLaporanPDF,
+} from '../utils/laporanExport'
 import '../css/LaporanWarga.css'
 
 const STATUS_LABELS = {
@@ -116,9 +121,10 @@ function getOperationalStatusBadge(report) {
 }
 
 function UserIconBadge({ size = 'sm' }) {
+  const iconSize = size === 'modal' ? 26 : size === 'lg' ? 24 : 18
   return (
     <span className={`lw-avatar lw-avatar-${size}`} aria-hidden="true">
-      <svg width={size === 'lg' ? 24 : 18} height={size === 'lg' ? 24 : 18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
         <circle cx="12" cy="7" r="4" />
       </svg>
@@ -177,6 +183,9 @@ function LaporanWarga() {
   const [dateOrder, setDateOrder] = useState('newest')
   const [notification, setNotification] = useState(null)
   const [actionLoading, setActionLoading] = useState(false)
+  const [exportMenuOpen, setExportMenuOpen] = useState(false)
+  const [exportingFormat, setExportingFormat] = useState('')
+  const exportMenuRef = useRef(null)
 
   // State form penanganan sengaja dipisah dari data detail agar polling 5 detik
   // tidak menghapus isian yang sedang diketik petugas.
@@ -355,6 +364,24 @@ function LaporanWarga() {
     if (handlingFotoPreview) URL.revokeObjectURL(handlingFotoPreview)
   }, [handlingFotoPreview])
 
+  useEffect(() => {
+    if (!exportMenuOpen) return undefined
+    const handleOutside = (event) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+        setExportMenuOpen(false)
+      }
+    }
+    const handleEsc = (event) => {
+      if (event.key === 'Escape') setExportMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [exportMenuOpen])
+
   const counts = useMemo(() => ({
     semua: reports.length,
     ai: reports.filter((item) => ['diajukan', 'diproses_ai'].includes(item.status)).length,
@@ -391,17 +418,57 @@ function LaporanWarga() {
     }
   }
 
-  const handleExport = () => {
-    const rows = [
-      ['Nomor laporan', 'Lokasi', 'Kategori', 'Status', 'Status penanganan', 'Tanggal laporan', 'Latitude', 'Longitude'],
-      ...filteredReports.map((item) => [item.nomor_laporan || item.id_laporan, item.keterangan_lokasi, item.kategori, item.status, item.status_penanganan, item.tanggal_laporan, item.latitude, item.longitude]),
-    ]
-    const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\n')
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }))
-    link.download = `rekap-laporan-peteng-${new Date().toISOString().slice(0, 10)}.csv`
-    link.click()
-    URL.revokeObjectURL(link.href)
+  const handleExportReport = async (format) => {
+    setExportMenuOpen(false)
+    if (!filteredReports.length) {
+      showToast('Tidak ada data laporan sesuai filter untuk diekspor.', 'error')
+      return
+    }
+
+    const activeFilters = {
+      activeTab,
+      kategoriLabel: filterKategori === 'Semua' ? 'Semua kategori' : (CATEGORY_LABELS[filterKategori] || filterKategori),
+      dateOrder,
+      searchQuery,
+    }
+
+    setExportingFormat(format)
+    try {
+      if (format === 'pdf-a4') {
+        await exportLaporanPDF({
+          reports: filteredReports,
+          paperSize: 'a4',
+          filters: activeFilters,
+          categoryLabels: CATEGORY_LABELS,
+        })
+        showToast('Laporan PDF A4 berhasil diunduh.')
+      } else if (format === 'pdf-f4') {
+        await exportLaporanPDF({
+          reports: filteredReports,
+          paperSize: 'f4',
+          filters: activeFilters,
+          categoryLabels: CATEGORY_LABELS,
+        })
+        showToast('Laporan PDF F4 berhasil diunduh.')
+      } else if (format === 'xlsx') {
+        await exportLaporanExcel({
+          reports: filteredReports,
+          filters: activeFilters,
+          categoryLabels: CATEGORY_LABELS,
+        })
+        showToast('Laporan Excel (.xlsx) berhasil diunduh.')
+      } else if (format === 'csv') {
+        exportLaporanCSV({
+          reports: filteredReports,
+          categoryLabels: CATEGORY_LABELS,
+        })
+        showToast('Rekap CSV berhasil diunduh.')
+      }
+    } catch (error) {
+      showToast(error?.message || 'Gagal mengekspor laporan.', 'error')
+    } finally {
+      setExportingFormat('')
+    }
   }
 
   const modalReport = reports.find((item) => item.id_laporan === detailId) || null
@@ -574,7 +641,41 @@ function LaporanWarga() {
           </div>
           <div className="header-stats-row">
             <div className="stat-box"><span className="stat-label">TOTAL LAPORAN</span><strong className="stat-number">{loading ? '…' : loadError ? '—' : counts.semua}</strong></div>
-            <button type="button" className="btn-export-rekap" onClick={handleExport} disabled={loading || !!loadError || !reports.length}>Unduh rekap CSV</button>
+            <div className="lw-export-dropdown" ref={exportMenuRef}>
+              <button
+                type="button"
+                className="btn-export-rekap lw-export-trigger"
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+                onClick={() => setExportMenuOpen((prev) => !prev)}
+                disabled={loading || !!loadError || !filteredReports.length || Boolean(exportingFormat)}
+              >
+                <span>{exportingFormat ? 'Menyiapkan dokumen…' : 'Ekspor Laporan'}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+              {exportMenuOpen && (
+                <div className="lw-export-menu" role="menu" aria-label="Pilihan format ekspor laporan">
+                  <button type="button" role="menuitem" className="lw-export-item" onClick={() => handleExportReport('pdf-a4')}>
+                    <strong>Unduh PDF A4</strong>
+                    <span>Dokumen resmi 210 × 297 mm</span>
+                  </button>
+                  <button type="button" role="menuitem" className="lw-export-item" onClick={() => handleExportReport('pdf-f4')}>
+                    <strong>Unduh PDF F4</strong>
+                    <span>Dokumen resmi 215 × 330 mm</span>
+                  </button>
+                  <button type="button" role="menuitem" className="lw-export-item" onClick={() => handleExportReport('xlsx')}>
+                    <strong>Unduh Excel (.xlsx)</strong>
+                    <span>Header beku, filter aktif &amp; format tanggal</span>
+                  </button>
+                  <button type="button" role="menuitem" className="lw-export-item" onClick={() => handleExportReport('csv')}>
+                    <strong>Unduh CSV (.csv)</strong>
+                    <span>Format teks untuk pertukaran data</span>
+                  </button>
+                </div>
+              )}
+            </div>
             <button type="button" className="btn-export-rekap" onClick={() => { setLoading(true); refreshReports().catch((e) => setLoadError(e.message)).finally(() => setLoading(false)) }}>Muat ulang</button>
           </div>
         </section>
@@ -929,12 +1030,12 @@ function LaporanWarga() {
         )}
 
         {pelaporModal && (
-          <div className="lw-modal" role="dialog" aria-modal="true" aria-labelledby="lw-pelapor-modal-title" onClick={closePelaporModal}>
+          <div className="lw-modal lw-pelapor-modal" role="dialog" aria-modal="true" aria-labelledby="lw-pelapor-modal-title" onClick={closePelaporModal}>
             <div className="lw-modal-card lw-pelapor-modal-card" onClick={(event) => event.stopPropagation()}>
               <header className="lw-modal-header">
                 <div className="lw-pelapor-identity">
-                  <UserIconBadge size="lg" />
-                  <div>
+                  <UserIconBadge size="modal" />
+                  <div className="lw-pelapor-header-text">
                     <span className="section-eyebrow">PROFIL PELAPOR</span>
                     <h2 id="lw-pelapor-modal-title" className="detail-ticket-id">
                       {pelaporProfile?.nama?.trim() || pelaporModal.nama?.trim() || 'Nama tidak tersedia'}
@@ -958,7 +1059,7 @@ function LaporanWarga() {
                     )}
                   </div>
                 ) : pelaporProfile ? (
-                  <dl className="report-facts">
+                  <dl className="report-facts lw-pelapor-modal-facts">
                     <div><dt>Nama lengkap</dt><dd>{pelaporProfile.nama?.trim() || 'Tidak tersedia'}</dd></div>
                     <div><dt>ID warga</dt><dd>{pelaporProfile.id_warga ?? pelaporModal.id_warga ?? 'Tidak tersedia'}</dd></div>
                     <div><dt>Email</dt><dd>{pelaporProfile.email?.trim() || 'Tidak tersedia'}</dd></div>
@@ -968,22 +1069,22 @@ function LaporanWarga() {
                 ) : (
                   <p className="empty-state">Data profil pelapor tidak tersedia di database.</p>
                 )}
-
-                <footer className="lw-modal-actions">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => {
-                      const targetId = pelaporModal.id_laporan
-                      closePelaporModal()
-                      openDetail(targetId)
-                    }}
-                  >
-                    Lihat Detail Laporan
-                  </button>
-                  <button type="button" className="btn-sec-action" onClick={closePelaporModal}>Tutup</button>
-                </footer>
               </div>
+
+              <footer className="lw-modal-actions">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    const targetId = pelaporModal.id_laporan
+                    closePelaporModal()
+                    openDetail(targetId)
+                  }}
+                >
+                  Lihat Detail Laporan
+                </button>
+                <button type="button" className="btn-sec-action" onClick={closePelaporModal}>Tutup</button>
+              </footer>
             </div>
           </div>
         )}

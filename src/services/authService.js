@@ -1,6 +1,8 @@
 import { authFetch, API_URL } from './apiClient'
 import { supabase, isSupabaseConfigured } from './supabaseClient'
 import { clearAuth, getAuth, saveAuth } from '../utils/authStorage'
+import { checkCaptchaStatus, verifyCaptchaAnswer } from './captchaService'
+import { clearCaptchaToken, saveCaptchaToken } from '../utils/captchaStorage'
 
 async function parseResponseOrError(res, fallbackMessage) {
   const text = await res.text().catch(() => '')
@@ -19,7 +21,34 @@ async function parseResponseOrError(res, fallbackMessage) {
   return body
 }
 
-export async function loginDinas(email, password) {
+export async function loginDinas(email, password, { challengeToken, captchaAnswer } = {}) {
+  const trimmedAnswer = typeof captchaAnswer === 'string' ? captchaAnswer.trim() : ''
+  if (!challengeToken || !trimmedAnswer) {
+    const err = new Error('Harap masukkan kode CAPTCHA terlebih dahulu sebelum login.')
+    err.isCaptchaError = true
+    throw err
+  }
+
+  let captchaToken
+  try {
+    const captchaResult = await verifyCaptchaAnswer(challengeToken, trimmedAnswer)
+    captchaToken = captchaResult?.captcha_token || ''
+    if (!captchaToken) {
+      throw new Error('Server tidak mengembalikan token verifikasi CAPTCHA.')
+    }
+
+    const captchaValid = await checkCaptchaStatus(captchaToken)
+    if (!captchaValid) {
+      clearCaptchaToken()
+      throw new Error('Token CAPTCHA tidak valid atau sudah kedaluwarsa. Silakan muat ulang CAPTCHA.')
+    }
+    saveCaptchaToken(captchaToken)
+  } catch (captchaErr) {
+    clearCaptchaToken()
+    captchaErr.isCaptchaError = true
+    throw captchaErr
+  }
+
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Konfigurasi Supabase belum tersedia (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).')
   }
@@ -47,6 +76,7 @@ export async function loginDinas(email, password) {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${accessToken}`,
+        'X-Captcha-Token': captchaToken,
         Accept: 'application/json',
       },
     })
@@ -122,6 +152,7 @@ export async function updateDinasProfile({ nama_dinas_perhubungan, nomor_telepon
 
 export async function logoutDinas() {
   clearAuth()
+  clearCaptchaToken()
   if (supabase) {
     await supabase.auth.signOut().catch(() => {})
   }

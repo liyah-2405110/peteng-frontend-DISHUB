@@ -39,13 +39,15 @@
 
 /* Base App Wrapper */
 .peteng-app {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
   background-color: var(--bg-deep);
   color: var(--text-main);
   font-family: var(--font-family);
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 /* ==========================================================================
@@ -53,6 +55,7 @@
    ========================================================================== */
 .peteng-topbar {
   min-height: 68px;
+  flex-shrink: 0;
   background-color: var(--bg-header);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
@@ -60,8 +63,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 10px 24px;
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 100;
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
   box-sizing: border-box;
@@ -290,13 +292,16 @@
    ========================================================================== */
 .peteng-main-body {
   display: flex;
-  flex: 1;
-  min-height: calc(100vh - 68px);
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Sidebar (NAVY #172554) */
 .peteng-sidebar {
   width: 256px;
+  height: 100%;
   background-color: var(--bg-sidebar);
   border-right: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
@@ -304,6 +309,8 @@
   justify-content: space-between;
   padding: 20px 14px;
   flex-shrink: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
 }
 
@@ -416,12 +423,22 @@
 
 /* Viewport (BROKEN WHITE #F1F1EF) */
 .peteng-page-viewport {
-  flex: 1;
+  flex: 1 1 0%;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
   background-color: var(--bg-deep);
   padding: 24px;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   box-sizing: border-box;
+}
+
+.peteng-page-viewport .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 /* ==========================================================================
@@ -468,6 +485,8 @@
   }
   .peteng-sidebar {
     width: 100%;
+    height: auto;
+    overflow-y: visible;
     padding: 12px 14px;
     border-right: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);

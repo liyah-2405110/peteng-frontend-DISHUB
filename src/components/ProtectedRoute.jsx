@@ -1,10 +1,8 @@
 import { Navigate } from 'react-router-dom'
-import { getAuth } from '../utils/authStorage'
-
-const BYPASS = import.meta.env.DEV && import.meta.env.VITE_BYPASS_AUTH === 'true'
+import { hasValidAuth } from '../utils/authStorage'
 
 function ProtectedRoute({ children }) {
-  if (!BYPASS && !getAuth()) {
+  if (!hasValidAuth()) {
     return <Navigate to="/login" replace />
   }
 

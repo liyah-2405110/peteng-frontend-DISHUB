@@ -180,8 +180,18 @@ function Pengaturan() {
   }
 
   const handleLogout = async () => {
-    await logoutDinas()
-    navigate('/login', { replace: true })
+    try {
+      await logoutDinas()
+      navigate('/login', { replace: true })
+    } catch (err) {
+      navigate('/login', {
+        replace: true,
+        state: {
+          logoutError:
+            err?.message || 'Logout lokal berhasil, namun pencabutan sesi di server gagal.',
+        },
+      })
+    }
   }
 
   return (

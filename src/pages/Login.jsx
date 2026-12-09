@@ -1,74 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import logoPeteng from '../assets/logo-peteng.png'
+import RecaptchaWidget from '../components/RecaptchaWidget'
 import { loginDinas } from '../services/authService'
-import { fetchCaptchaChallenge } from '../services/captchaService'
 import { saveAuth } from '../utils/authStorage'
 import { clearCaptchaToken } from '../utils/captchaStorage'
 import '../css/Login.css'
 
+const RECAPTCHA_SITE_KEY = (import.meta.env.VITE_RECAPTCHA_SITE_KEY || '').trim()
+
 function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => location.state?.logoutError || '')
   const [loading, setLoading] = useState(false)
 
-  const [captchaChallenge, setCaptchaChallenge] = useState(null)
-  const [captchaExpiresAt, setCaptchaExpiresAt] = useState(0)
-  const [captchaAnswer, setCaptchaAnswer] = useState('')
-  const [loadingCaptcha, setLoadingCaptcha] = useState(true)
+  const [recaptchaToken, setRecaptchaToken] = useState('')
   const [captchaError, setCaptchaError] = useState('')
-  const captchaInputRef = useRef(null)
+  const recaptchaRef = useRef(null)
 
-  const loadCaptchaChallenge = useCallback(async ({ preserveError = false } = {}) => {
-    setLoadingCaptcha(true)
-    if (!preserveError) {
-      setCaptchaError('')
-    }
-    try {
-      const data = await fetchCaptchaChallenge()
-      setCaptchaChallenge(data)
-      setCaptchaExpiresAt(Date.now() + (Number(data?.expires_in) || 300) * 1000)
-      setCaptchaAnswer('')
-    } catch (err) {
-      setCaptchaChallenge(null)
-      setCaptchaExpiresAt(0)
-      const message = err.message || 'Gagal memuat tantangan CAPTCHA dari server.'
-      if (!preserveError) {
-        setCaptchaError(message)
-      }
-    } finally {
-      setLoadingCaptcha(false)
-    }
+  useEffect(() => {
+    clearCaptchaToken()
   }, [])
 
   useEffect(() => {
-    let active = true
-    clearCaptchaToken()
-    fetchCaptchaChallenge()
-      .then((data) => {
-        if (!active) return
-        setCaptchaChallenge(data)
-        setCaptchaExpiresAt(Date.now() + (Number(data?.expires_in) || 300) * 1000)
-        setCaptchaAnswer('')
-      })
-      .catch((err) => {
-        if (!active) return
-        setCaptchaChallenge(null)
-        setCaptchaExpiresAt(0)
-        const message = err.message || 'Gagal memuat tantangan CAPTCHA dari server.'
-        setCaptchaError(message)
-      })
-      .finally(() => {
-        if (active) setLoadingCaptcha(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+    if (!location.state?.logoutError) return
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.pathname, location.state, navigate])
 
   useEffect(() => {
     if (!error) return undefined
@@ -80,44 +42,47 @@ function Login() {
     return () => window.clearTimeout(timeoutId)
   }, [error])
 
+  const handleRecaptchaVerify = useCallback((token) => {
+    setRecaptchaToken(token || '')
+    setCaptchaError('')
+  }, [])
+
+  const handleRecaptchaExpired = useCallback(() => {
+    setRecaptchaToken('')
+    setCaptchaError('Verifikasi Google reCAPTCHA sudah kedaluwarsa. Silakan centang ulang.')
+  }, [])
+
+  const handleRecaptchaError = useCallback((msg) => {
+    setRecaptchaToken('')
+    setCaptchaError(msg || 'Gagal memuat Google reCAPTCHA.')
+  }, [])
+
   const handleLogin = async (event) => {
     event.preventDefault()
     setError('')
     setCaptchaError('')
 
-    if (!captchaChallenge?.challenge_token) {
-      const msg = 'Tantangan CAPTCHA belum tersedia. Klik Muat Ulang terlebih dahulu.'
+    if (!RECAPTCHA_SITE_KEY) {
+      const msg = 'Konfigurasi Google reCAPTCHA (VITE_RECAPTCHA_SITE_KEY) belum tersedia.'
       setCaptchaError(msg)
       setError(msg)
       return
     }
 
-    if (captchaExpiresAt && Date.now() >= captchaExpiresAt) {
-      const msg = 'Kode CAPTCHA sudah kedaluwarsa. Silakan masukkan kode CAPTCHA yang baru.'
+    if (!recaptchaToken) {
+      const msg = 'Harap selesaikan verifikasi Google reCAPTCHA terlebih dahulu sebelum login.'
       setCaptchaError(msg)
       setError(msg)
-      await loadCaptchaChallenge({ preserveError: true })
-      captchaInputRef.current?.focus()
-      return
-    }
-
-    const trimmedAnswer = captchaAnswer.trim()
-    if (!trimmedAnswer) {
-      const msg = 'Harap masukkan kode CAPTCHA terlebih dahulu sebelum login.'
-      setCaptchaError(msg)
-      setError(msg)
-      captchaInputRef.current?.focus()
       return
     }
 
     setLoading(true)
 
     try {
-      const { token, user } = await loginDinas(email.trim(), password, {
-        challengeToken: captchaChallenge.challenge_token,
-        captchaAnswer: trimmedAnswer,
+      const { token, portalCaptchaToken, user } = await loginDinas(email.trim(), password, {
+        recaptchaToken,
       })
-      saveAuth({ token, user })
+      saveAuth({ token, portalCaptchaToken, user })
       navigate('/monitoring-peta', { replace: true })
     } catch (err) {
       const message = err.message || 'Login gagal. Periksa kembali email dan password Anda.'
@@ -129,11 +94,9 @@ function Login() {
       if (err.isCaptchaError) {
         setCaptchaError(message)
       }
-      if (!message.includes('Tidak dapat terhubung')) {
-        // Tantangan CAPTCHA bersifat sekali pakai pada backend; muat ulang untuk percobaan berikutnya
-        await loadCaptchaChallenge({ preserveError: true })
-      }
     } finally {
+      setRecaptchaToken('')
+      recaptchaRef.current?.reset()
       setLoading(false)
     }
   }
@@ -202,49 +165,12 @@ function Login() {
           </div>
 
           <div className="login-captcha-group">
-            <div className="login-captcha-header">
-              <span className="login-captcha-title">Verifikasi Keamanan</span>
-              <span className="login-captcha-hint">Masukkan 5 karakter kode</span>
-            </div>
-
-            <div className="login-captcha-box">
-              {loadingCaptcha ? (
-                <div className="login-captcha-placeholder">Memuat CAPTCHA…</div>
-              ) : captchaChallenge?.image_data_url ? (
-                <img
-                  src={captchaChallenge.image_data_url}
-                  alt="Kode keamanan CAPTCHA"
-                  className="login-captcha-img"
-                />
-              ) : (
-                <div className="login-captcha-placeholder">CAPTCHA tidak tersedia</div>
-              )}
-
-              <button
-                type="button"
-                className="login-captcha-refresh"
-                onClick={() => loadCaptchaChallenge()}
-                disabled={loadingCaptcha || loading}
-              >
-                {loadingCaptcha ? 'Memuat…' : 'Muat Ulang'}
-              </button>
-            </div>
-
-            <input
-              ref={captchaInputRef}
-              id="login-captcha-input"
-              type="text"
-              className="login-captcha-input"
-              placeholder="Ketik kode CAPTCHA"
-              value={captchaAnswer}
-              onChange={(event) => {
-                setCaptchaAnswer(event.target.value.toUpperCase())
-                if (captchaError) setCaptchaError('')
-              }}
-              maxLength={10}
-              autoComplete="off"
-              aria-label="Kode keamanan CAPTCHA"
-              disabled={loadingCaptcha || loading}
+            <RecaptchaWidget
+              ref={recaptchaRef}
+              siteKey={RECAPTCHA_SITE_KEY}
+              onVerify={handleRecaptchaVerify}
+              onExpired={handleRecaptchaExpired}
+              onError={handleRecaptchaError}
             />
 
             {captchaError && (
@@ -254,7 +180,7 @@ function Login() {
             )}
           </div>
 
-          <button type="submit" disabled={loading || loadingCaptcha} className="btn-login-submit">
+          <button type="submit" disabled={loading || !recaptchaToken} className="btn-login-submit">
             {loading ? 'Memproses...' : 'Login'}
           </button>
         </form>

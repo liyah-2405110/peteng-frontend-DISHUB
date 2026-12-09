@@ -1,10 +1,12 @@
-import { getToken, getAuth, saveAuth, clearAuth } from '../utils/authStorage'
+import { getToken, getPortalCaptchaToken, getAuth, saveAuth, clearAuth } from '../utils/authStorage'
+import { clearCaptchaToken } from '../utils/captchaStorage'
 import { supabase } from './supabaseClient'
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 
 export async function authFetch(path, options = {}) {
   let token = getToken()
+  const portalCaptchaToken = getPortalCaptchaToken()
   if (supabase) {
     const { data } = await supabase.auth.getSession().catch(() => ({ data: null }))
     const sessionToken = data?.session?.access_token
@@ -12,7 +14,11 @@ export async function authFetch(path, options = {}) {
       token = sessionToken
       const currentAuth = getAuth()
       if (currentAuth) {
-        saveAuth({ token: sessionToken, user: currentAuth.user })
+        saveAuth({
+          token: sessionToken,
+          portalCaptchaToken: currentAuth.portalCaptchaToken ?? null,
+          user: currentAuth.user,
+        })
       }
     }
   }
@@ -24,6 +30,9 @@ export async function authFetch(path, options = {}) {
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
+  }
+  if (portalCaptchaToken && !headers['X-Captcha-Token']) {
+    headers['X-Captcha-Token'] = portalCaptchaToken
   }
 
   let res
@@ -38,11 +47,12 @@ export async function authFetch(path, options = {}) {
 
   if (res.status === 401) {
     clearAuth()
+    clearCaptchaToken()
     if (supabase) {
-      supabase.auth.signOut().catch(() => { })
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
     }
     if (window.location.pathname !== '/login') {
-      window.location.href = '/login'
+      window.location.replace('/login')
     }
     throw new Error('Sesi berakhir atau tidak memiliki izin, silakan login kembali.')
   }

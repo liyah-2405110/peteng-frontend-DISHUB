@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logoPeteng from '../assets/logo-peteng.png'
-import { getAuth } from '../utils/authStorage'
+import { clearAuth, getAuth, subscribeLogoutBroadcast } from '../utils/authStorage'
+import { clearCaptchaToken } from '../utils/captchaStorage'
 import { logoutDinas } from '../services/authService'
+import { supabase } from '../services/supabaseClient'
 import '../css/Layout.css'
 
 function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID tiket...' }) {
@@ -14,8 +16,19 @@ function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID 
   useEffect(() => {
     const syncAuth = () => setAuth(getAuth())
     window.addEventListener('peteng:auth-updated', syncAuth)
-    return () => window.removeEventListener('peteng:auth-updated', syncAuth)
-  }, [])
+    const unsubscribeLogout = subscribeLogoutBroadcast(() => {
+      clearAuth()
+      clearCaptchaToken()
+      if (supabase) {
+        supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+      }
+      navigate('/login', { replace: true })
+    })
+    return () => {
+      window.removeEventListener('peteng:auth-updated', syncAuth)
+      unsubscribeLogout()
+    }
+  }, [navigate])
 
   // Live WIB/GMT+7 clock
   const [timeStr, setTimeStr] = useState('')
@@ -39,8 +52,18 @@ function Layout({ children, onSearch, searchPlaceholder = 'Cari ruas jalan / ID 
   }, [])
 
   const handleLogout = async () => {
-    await logoutDinas()
-    navigate('/login', { replace: true })
+    try {
+      await logoutDinas()
+      navigate('/login', { replace: true })
+    } catch (err) {
+      navigate('/login', {
+        replace: true,
+        state: {
+          logoutError:
+            err?.message || 'Logout lokal berhasil, namun pencabutan sesi di server gagal.',
+        },
+      })
+    }
   }
 
   const handleSearchSubmit = (e) => {
